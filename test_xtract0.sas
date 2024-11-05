@@ -12,37 +12,6 @@
 		        disconnect from oracle ; 
 		quit ;
 	
-		/*data &EXT_SOR. (drop=BEN_NIR_PSA,PFS_EXE_NUM PFS_PRE_NUM PRS_MTT_NUM BEN_CMU_ORG);
-			set LIB_EXT._PRS;
-			if BEN_CMU_ORG = '075500017' then BEN_CMU_ORG_C='AAAAAAAAA';
-			else if BEN_CTA_TYP = 89 then BEN_CMU_ORG_C='SSSSSSSSS';
-			else if BEN_CTA_TYP in (91,92,93) then BEN_CMU_ORG_C='SSSSSSSSS';
-			else BEN_CMU_ORG_C='XXXXXXXXX';*/
-			
-			/* Chiffrages des militaires, pas encore obligatoire
-
-			FLX_EMT_NUM_C='AXXX';
-			FLX_EMT_TYP_C='AXXX';
-			ORG_CLE_NUM_C='AXXXXXXXXXX';
-			ORG_CLE_NEW_C='AXXXXXXXXXX';
-			RGM_GRG_COD_C='AXXX';
-			RGM_COD_C='AXXX';
-			GES_GRG_COD_C='AXXX';
-			ORB_BSE_NUM_C='AXXXXXXX';
-			ORG_AFF_BEN_C='AXXXXXXXXXX';
-
-			FLX_EMT_NUM_C='A'||put(md5(put(FLX_EMT_NUM,Hex.)!!put(37,Hex.)),hex3.);
-			FLX_EMT_TYP_C='A'||put(md5(put(FLX_EMT_TYP,Hex.)!!put(35,Hex.)),hex3.);
-			ORG_CLE_NUM_C='A'||put(md5(put(ORG_CLE_NUM,Hex.)!!put(31,Hex.)),hex10.); 
-			ORG_CLE_NEW_C='A'||put(md5(put(ORG_CLE_NEW,Hex.)!!put(31,Hex.)),hex10.);
-			RGM_GRG_COD_C='A'||put(md5(put(RGM_GRG_COD,Hex.)!!put(34,Hex.)),hex3.);
-			RGM_COD_C='A'||put(md5(put(RGM_COD,Hex.)!!put(33,Hex.)),hex3.);
-			GES_GRG_COD_C='A'||put(md5(put(GES_GRG_COD,Hex.)!!put(29,Hex.)),hex3.);
-			ORB_BSE_NUM_C='A'||put(md5(put(ORB_BSE_NUM,Hex.)!!put(43,Hex.)),hex7.);
-			ORG_AFF_BEN_C='A'||put(md5(put(ORG_AFF_BEN,Hex.)!!put(41,Hex.)),hex10.);*/
-		/*run;
-		
-		proc delete data= LIB_EXT._PRS ; run;*/
 		
 %mend xTract_0;
 
