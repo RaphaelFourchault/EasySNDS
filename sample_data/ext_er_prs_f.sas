@@ -10,7 +10,7 @@
 %include "%sysget(HOME)/sasdata/sasdata1/prg/echantillonage/variables_for_magic_loop.sas";
 
 /* 2. Requête pour la magic loop */
-%MACRO select_dcir_joint_keys;
+%MACRO MA_REQUETE;
 
     PROC SQL;
         CREATE TABLE WORK.CONSO AS 
@@ -35,7 +35,7 @@
         ;
     QUIT;
 
-%MEND select_dcir_joint_keys;
+%MEND MA_REQUETE;
 
 /* 3. Lancement de la magic loop */ 
 /* Une table COMPIL_CONSO est créée */ 

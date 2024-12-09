@@ -1,28 +1,28 @@
 
 /************************************************************************************************************************/
 /** The Magic Loop	:)																									*/
-/* Programme de boucle automatique permettant de mettre à jour et extraire les données Mois par Mois en Flux			*/
-/* Application Extraction des actes  de Téléconsultation en Ville des médecins (PS Libéraux et Centres de santé)		*/
-/* On récupère au final une Table COMPIL_CONSO dans la Work																*/ 
-/* La requète fonctionne  sur tous les profils avec Date de soins														*/
-/* Des questions ? Contact : Jérôme BROCCA Ministère/DNUM/SCN/SI Mutualisés des ARS : jerome.brocca@ars.sante.fr 		*/
+/* Programme de boucle automatique permettant de mettre ï¿½ jour et extraire les donnï¿½es Mois par Mois en Flux			*/
+/* Application Extraction des actes  de Tï¿½lï¿½consultation en Ville des mï¿½decins (PS Libï¿½raux et Centres de santï¿½)		*/
+/* On rï¿½cupï¿½re au final une Table COMPIL_CONSO dans la Work																*/ 
+/* La requï¿½te fonctionne  sur tous les profils avec Date de soins														*/
+/* Des questions ? Contact : Jï¿½rï¿½me BROCCA Ministï¿½re/DNUM/SCN/SI Mutualisï¿½s des ARS : jerome.brocca@ars.sante.fr 		*/
 /************************************************************************************************************************/
 
 
 options LOCALE=FRENCH ;
 option mprint symbolgen;
 
-/** Etape 1 : On fait sa requête  **/
-/*Extraction des Données sur 1 Mois de Flux avec sa propre requête */
+/** Etape 1 : On fait sa requï¿½te  **/
+/*Extraction des Donnï¿½es sur 1 Mois de Flux avec sa propre requï¿½te */
 
 /**Etape 2 : MACRO MA_REQUETE***/
-/** On remplace et modifie sa propre  requête selon les 3 consignes suivantes : */
+/** On remplace et modifie sa propre  requï¿½te selon les 3 consignes suivantes : */
 /* 1- la Table ER_PRS_F Avec l'Alias T1 */
-/* 2- LA TABLE générée par la requete est WORK.CONSO */ 
-/* 3-  On conserve les 2 lignes indiquées pour les conditions sur les dates de soins et de Flux **/
+/* 2- LA TABLE gï¿½nï¿½rï¿½e par la requete est WORK.CONSO */ 
+/* 3-  On conserve les 2 lignes indiquï¿½es pour les conditions sur les dates de soins et de Flux **/
 %MACRO MA_REQUETE;
 
-/**On intègre Ci-dessous SA REQUETE (PROC SQL) en tenant compte des consignes précédentes **/
+/**On intï¿½gre Ci-dessous SA REQUETE (PROC SQL) en tenant compte des consignes prï¿½cï¿½dentes **/
 PROC SQL;
    CREATE TABLE WORK.CONSO AS 
    SELECT t4.BEN_IDT_ANO, 
@@ -37,8 +37,8 @@ PROC SQL;
            t2.PRS_ORD_NUM = t1.PRS_ORD_NUM AND t2.REM_TYP_AFF = t1.REM_TYP_AFF AND t2.ORG_CLE_NUM = t1.ORG_CLE_NUM 
 			AND t2.PHA_PRS_C13 = t3.PHA_CIP_C13 
 			AND t1.BEN_NIR_PSA = t4.BEN_NIR_PSA AND t1.BEN_RNG_GEM = t4.BEN_RNG_GEM)
-		 AND  T1.FLX_DIS_DTD  = &DFLUX /** LIGNE A GARDER  La Date Flux de  ER_PRS est égale   à la MACRO DFLUX Partitionnement !!**/
-	     AND  (T1.EXE_SOI_DTD between &DEBSOIN AND &FINSOIN ) /** LIGNE A GARDER  La Date de soins de ER_PRS est encadrée par Les macros Date de début et fin de soins**/
+		 AND  T1.FLX_DIS_DTD  = &DFLUX /** LIGNE A GARDER  La Date Flux de  ER_PRS est ï¿½gale   ï¿½ la MACRO DFLUX Partitionnement !!**/
+	     AND  (T1.EXE_SOI_DTD between &DEBSOIN AND &FINSOIN ) /** LIGNE A GARDER  La Date de soins de ER_PRS est encadrï¿½e par Les macros Date de dï¿½but et fin de soins**/
          AND t1.DPN_QLF NOT = 71 
 		 AND t2.PHA_DEC_TOP = 'Z' AND t3.PHA_ATC_C03 = 'N04';
 QUIT;
@@ -48,13 +48,13 @@ QUIT;
 
 /**Etape 3 : PARAMETRES EN ENTREE***/
 
-%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en paramètre de la requete. Si 0 La date de fin de soins sera celle du dernièr  mois dispo**/
+%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en paramï¿½tre de la requete. Si 0 La date de fin de soins sera celle du derniï¿½r  mois dispo**/
 
-%LET DEBUT = 20220601; /*Date de Début de Soins sous la forme AAAAMMJJ **/
+%LET DEBUT = 20220601; /*Date de Dï¿½but de Soins sous la forme AAAAMMJJ **/
 
-%LET FIN = 20220630; /*Date de Fin de Soins sous la forme AAAAMMJJ. Modification du Paramètre non nécéssaire si BORNE=0 **/
+%LET FIN = 20220630; /*Date de Fin de Soins sous la forme AAAAMMJJ. Modification du Paramï¿½tre non nï¿½cï¿½ssaire si BORNE=0 **/
 
-%LET NBFLUX = 2; /* Indique le Nombre de mois de Flux prix en compte après Date de Fin de Soins  Modification du Paramètre non nécéssaire si si BORNE=0 **/
+%LET NBFLUX = 2; /* Indique le Nombre de mois de Flux prix en compte aprï¿½s Date de Fin de Soins  Modification du Paramï¿½tre non nï¿½cï¿½ssaire si si BORNE=0 **/
 
 /**FIN DES PARAMETRES **/
 
