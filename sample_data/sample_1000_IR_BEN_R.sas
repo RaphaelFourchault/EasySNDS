@@ -42,3 +42,13 @@ LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
 DATA sample.IR_BEN_R_ECH;
 	set ORAUSER.IR_BEN_R_ECH;
 RUN; 
+
+/* 5.Suppression des tables */ 
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE IR_BEN_R1000 
+    ) by oracle;
+    disconnect from oracle;
+quit;
