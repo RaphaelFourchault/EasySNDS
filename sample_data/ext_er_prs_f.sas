@@ -23,7 +23,9 @@
             t1.FLX_TRT_DTD, 
             t1.PRS_ORD_NUM,
             t1.REM_TYP_AFF,
-            t1.ORG_CLE_NUM       
+            t1.ORG_CLE_NUM,
+            t1.exe_soi_dtd,
+            t1.exe_soi_dtf
         FROM ORAVUE.ER_PRS_F t1 
         JOIN orauser.IR_BEN_R_ECH ir 
         ON t1.ben_nir_psa = ir.ben_nir_psa AND t1.ben_rng_gem = ir.ben_rng_gem
@@ -36,8 +38,16 @@
 %MEND select_dcir_joint_keys;
 
 /* 3. Lancement de la magic loop */ 
+/* Une table COMPIL_CONSO est créée */ 
 
 %m_magic_loop;
+
+/* 4. Copie de la table dans Oracle */
+
+PROC SQL;
+	CREATE TABLE ORAUSER.dcir_joint_keys AS 
+	SELECT * FROM work.compil_conso;
+QUIT;
 
 /* Désactivation des options de vérification de la syntaxe */
 
