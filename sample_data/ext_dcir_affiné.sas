@@ -44,12 +44,19 @@ options syntaxcheck obs=0 nosyntaxcheckobsnote;
     run;
 %mend ext_dcir_9;
 
+/* Extraction pour les tables avec 9 clés de jointure */ 
+
 %ext_dcir_9(table=tip);
 %ext_dcir_9(table=aro);
 %ext_dcir_9(table=cam);
-%ext_dcir_9(table=tip);
 %ext_dcir_9(table=bio);
 %ext_dcir_9(table=pha);
+%ext_dcir_9(table=ucd);
+%ext_dcir_9(table=dtr);
+%ext_dcir_9(table=trs);
+%ext_dcir_9(table=ete);
+%ext_dcir_9(table=inv);
+%ext_dcir_9(table=rat);
 
 /* Désactivation des options de vérification de la syntaxe */
 

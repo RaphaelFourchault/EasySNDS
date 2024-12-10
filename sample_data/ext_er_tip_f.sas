@@ -3,7 +3,7 @@
 
 /* options syntaxcheck obs=0; */
 
-/* Ce programme extrait les clés de jointures de ER_PRS_F */ 
+/* Ce programme extrait les données de ER_TIP_F avec clés de jointures de ER_PRS_F */ 
 
 /* 1. Paramètres pour la magic loop */ 
 

@@ -344,7 +344,6 @@ quit;
 	/*tables avec 9 cl�s de jointure*/
 	
 	%EXT(Annee=&Annee_t.,Etape=&Etape_t.,TabA=ER_PRS_F&Archive., TabB=ER_ARO_F&Archive., TabC=&Ma_cohorte., jointure=9, aggr=&aggrega., rep=&reprise.);
-	
 	%EXT(Annee=&Annee_t.,Etape=&Etape_t.,TabA=ER_PRS_F&Archive., TabB=ER_CAM_F&Archive., TabC=&Ma_cohorte., jointure=9, aggr=&aggrega., rep=&reprise.);
 	%EXT(Annee=&Annee_t.,Etape=&Etape_t.,TabA=ER_PRS_F&Archive., TabB=ER_TIP_F&Archive., TabC=&Ma_cohorte., jointure=9, aggr=&aggrega., rep=&reprise.);
 	%EXT(Annee=&Annee_t.,Etape=&Etape_t.,TabA=ER_PRS_F&Archive., TabB=ER_BIO_F&Archive., TabC=&Ma_cohorte., jointure=9, aggr=&aggrega., rep=&reprise.);
