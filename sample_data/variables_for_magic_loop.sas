@@ -1,3 +1,5 @@
+LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
+
 /* Variables pour la macro magic_loop */ 
 
 %LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en param�tre de la requete. Si 0 La date de fin de soins sera celle du derni�r  mois dispo**/
