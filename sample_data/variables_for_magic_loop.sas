@@ -1,4 +1,3 @@
-LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
 
 /* Variables pour la macro magic_loop */ 
 

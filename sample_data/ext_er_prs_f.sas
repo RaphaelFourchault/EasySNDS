@@ -6,6 +6,7 @@
 /* A. Extraction des clés de jointures de ER_PRS_F */ 
 
 /* 1. Paramètres pour la magic loop */ 
+LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
 
 %include "%sysget(HOME)/sasdata/sasdata1/prg/echantillonage/variables_for_magic_loop.sas";
 
