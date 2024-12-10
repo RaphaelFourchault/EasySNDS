@@ -12,7 +12,7 @@ options syntaxcheck obs=0 nosyntaxcheckobsnote;
 /* 2. Macro requête pour la magic loop */
 
 %macro ext_dcir_9(table);
-
+/* Extraction des données pour la table ER_table_F*/ 
     %MACRO MA_REQUETE;
 
         PROC SQL;
