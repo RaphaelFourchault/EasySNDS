@@ -1,0 +1,7 @@
+produit,table,sej_num,etab_num
+MCO,C,rsa_num,eta_num 
+MCO,CSTC,seq_num,eta_num 
+HAD,C,rhad_num,eta_num_epmsi
+SSR,C,rha_num,eta_num 
+SSR,CSTC,seq_num,eta_num 
+RIP,C,rip_num,eta_num_epmsi
