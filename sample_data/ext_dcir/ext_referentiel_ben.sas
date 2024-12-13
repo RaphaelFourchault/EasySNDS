@@ -15,7 +15,7 @@ LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
 /* Extraction des données pour la table ER_table_F */
 
     PROC SQL;
-        CREATE TABLE WORK.&table._temp AS 
+        CREATE TABLE sample.&table._temp AS 
         SELECT 
             &table..*
         FROM &produit..&table t1 /* Sélection des ligne de la table ER_&table._F correspondant aux clés de jointure de ER_PRS_F sélectionnées */ 
@@ -23,10 +23,6 @@ LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
         ON t1.ben_nir_psa = ir.ben_nir_psa 
         ;
     QUIT;
-
-    data sample.&table;
-        set work.&table._temp;
-    run; 
 
 %mend ext_referentiels;
 
