@@ -1,17 +1,4 @@
-
-/* Options pour vérifier la syntaxe sans exécuter le code */
-
-/*options mprint syntaxcheck obs=0 ; 
-
-/* Ce programme extrait les tables affinées du DCIR, grâce aux clés de jointures de ER_PRS_F */ 
-
-/* 1. Paramètres pour la magic loop */ 
-
-LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
-
-%include "%sysget(HOME)/sasdata/sasdata1/prg/echantillonage/variables_for_magic_loop.sas";
-
-/* 2. Macro requête pour la magic loop */
+/* Macro pour extraire les tables affinées du DCIR, grâce aux clés de jointures de ER_PRS_F */ 
 
 %macro ext_dcir(table, nb_cles=9);
 /* Extraction des données pour la table ER_table_F */ 
@@ -34,12 +21,12 @@ LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
         
         %MEND MA_REQUETE;
         
-        /* 3. Lancement de la magic loop */ 
+        /* Lancement de la magic loop */ 
         /* Une table COMPIL_CONSO est créée */ 
         
         %m_magic_loop;
         
-        /* 4. Copie de la table dans la bibliothèque sample */ 
+        /* Copie de la table dans la bibliothèque sample */ 
         
         data sample.er_&table._f;
             set work.compil_conso;
@@ -77,25 +64,3 @@ LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
         run;
     %end; 
 %mend ext_dcir;
-
-/* Extraction pour les tables avec 9 clés de jointure */ 
-
-%ext_dcir(table=tip);
-%ext_dcir(table=aro);
-%ext_dcir(table=cam);
-%ext_dcir(table=bio);
-%ext_dcir(table=pha);
-%ext_dcir(table=ucd);
-%ext_dcir(table=dtr);
-%ext_dcir(table=trs);
-%ext_dcir(table=ete);
-%ext_dcir(table=inv);
-%ext_dcir(table=rat);
-
-/* Extraction pour les tables avec 7 clés de jointure */
-
-%ext_dcir(table=dct, nb_cles=7);
-
-/* Désactivation des options de vérification de la syntaxe */
-
-options nosyntaxcheck obs=max;
