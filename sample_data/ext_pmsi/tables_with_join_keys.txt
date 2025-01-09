@@ -81,7 +81,6 @@ SSR,FASTC,seq_num,eta_num,cstc
 SSR,FBSTC,seq_num,eta_num,cstc 
 SSR,FCSTC,seq_num,eta_num,cstc 
 SSR,FHSTC,seq_num,eta_num,cstc 
-SSR,FHSTC,seq_num,eta_num,cstc 
 SSR,FLSTC,seq_num,eta_num,cstc 
 SSR,FMSTC,seq_num,eta_num,cstc 
 SSR,FPSTC,seq_num,eta_num,cstc 
