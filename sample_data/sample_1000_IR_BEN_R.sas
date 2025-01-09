@@ -2,7 +2,9 @@
 /* On récupère ensuite la liste des BEN_IDT_ANO associés à ces ben_nir_psa */
 /* Enfin, on récupère la liste complète des ben_nir_psa associés aux ben_idt_ano */ 
 
-/* 1. Récupération des ben_nir_psa et ben_nir _ano */ 
+%include "%sysget(HOME)/sasdata/sasdata1/prg/echantillonage/variables_for_magic_loop.sas";
+
+/* 1. Récupération de 1000 ben_nir_psa et ben_idt_ano */ 
 
 PROC SURVEYSELECT DATA=ORAVUE.IR_BEN_R() 
 	OUT=WORK.SampleIR_BEN_R1000
@@ -19,7 +21,7 @@ data orauser.IR_BEN_R1000;
 	set work.SampleIR_BEN_R1000;
 run;
 
-/* 3. Récupération de tous les ben_nir_psa */ 
+/* 3. Récupération de tous les ben_nir_psa associés */ 
 
 proc sql;
 	%connectora;
@@ -36,8 +38,6 @@ proc sql;
 	QUIT;
 
 /* 4. Sauvegarde de la table dans sasdata1 */ 
-
-LIBNAME sample "%sysget(HOME)/sasdata/sasdata1/sample";
 
 DATA sample.IR_BEN_R_ECH;
 	set ORAUSER.IR_BEN_R_ECH;
