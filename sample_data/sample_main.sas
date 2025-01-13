@@ -8,10 +8,10 @@
 
     
 /* Bornes temporelles de l'échantillon - à modifier selon les besoins */
-%let DEBUT = 20180101; /*Date de D�but de Soins sous la forme AAAAMMJJ **/
-%let FIN = 20181231; /*Date de Fin de Soins sous la forme AAAAMMJJ. Modification du Param�tre non n�c�ssaire si BORNE=0 **/
+%let DEBUT = 20180101; /*Date de D�but de Soins sous la forme AAAAMMJJ, conserver le nom de la variable **/
+%let FIN = 20181231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. **/
 
-%let taille_echantillon = 1000; /* Taille de l'échantillon - à modifier selon les besoins */ 
+%let taille_echantillon = 50; /* Taille de l'échantillon - à modifier selon les besoins */ 
 
 /* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
 %LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en param�tre de la requete. Si 0 La date de fin de soins sera celle du derni�r  mois dispo**/
@@ -128,13 +128,13 @@ quit;
 
         /* Table des prestations */ 
 
-%ext_dcir_join_keys();  /* Extraction des clés de jointure */
+%ext_join_keys_dcir();  /* Extraction des clés de jointure */
 %ext_er_prs_f ();       /* Extraction des données de la table des prestations ER_PRS_F */ 
 
         /* Tables affinées */
 
 /* Extraction pour les tables avec 9 clés de jointure */ 
-
+ 
 %ext_dcir(table=tip);
 %ext_dcir(table=aro);
 %ext_dcir(table=cam);
@@ -152,8 +152,45 @@ quit;
 %ext_dcir(table=dct, nb_cles=7);
 
     /* Extraction PMSI */
+/* Années de début et de fin */
+*/
+%let annee_debut = %substr(&DEBUT, 3, 2);
+%let annee_fin = %substr(&FIN, 3, 2);
+
+
         /* Tables de chaînage */
+/* On boucle sur les lignes du fichier contenant les clés de jointure, et sur l'année */
+
+%do annee = &annee_debut %to &annee_fin;
+    data _null_;
+        set work.variables;
+        call execute(cats('%nrstr(%extract_pmsi_c_cstc_join_keys)(', 
+                          "&annee", 
+                          ',', produit, 
+                          ',', table, 
+                          ',', sej_num, 
+                          ',', etab_num, 
+                          ');'));
+    run;
+%end;
+
         /* Tables détaillées */ 
+
+        /*idem */ 
+
+%do annee = &annee_debut %to &annee_fin;
+    data _null_;
+        set work.variables;
+        call execute(cats('%nrstr(%extract_pmsi_all)(', 
+                          "&annee", 
+                          ',', produit, 
+                          ',', table, 
+                          ',', table_c,
+                          ',', sej_num, 
+                          ',', etab_num, 
+                          ');'));
+    run;
+%end;
 
 /* Désactivation des options de vérification de la syntaxe */
 

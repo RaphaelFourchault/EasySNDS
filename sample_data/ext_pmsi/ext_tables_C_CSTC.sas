@@ -1,16 +1,4 @@
-/* Options pour vérifier la syntaxe sans exécuter le code */
-
-/*options syntaxcheck obs=0 ;*/
-
-/* Ce programme extrait les tables affinées du DCIR, grâce aux clés de jointures de ER_PRS_F */ 
-
-/* 1. Paramètres génériques */
-
-
-%include "%sysget(HOME)/sasdata/sasdata1/prg/echantillonage/variables_for_magic_loop.sas";
-
-/* Importer du fichier contenant les informations sur les tables */
-
+/* Cette macro sert à extraire les clés de jointure des tables de chainage du PMSI, ainsi que les données de ces tables de chainage */ 
 
 %macro extract_pmsi_c_cstc_join_keys(annee, produit, table, sej_num, etab_num);
     /* A. Récupération des clés de jointure dans la table &table. du &produit. 20&annee.
@@ -52,16 +40,3 @@ On récupère eta_num, rsa_num */
 
 /* Lancement des macros */ 
 
-/* On boucle sur les lignes du fichier en entrée */
-
-%let annee=18;
-data _null_;
-    set work.variables;
-    call execute(cats('%nrstr(%extract_pmsi_c_cstc_join_keys)(', 
-                      "&annee", 
-                      ',', produit, 
-                      ',', table, 
-                      ',', sej_num, 
-                      ',', etab_num, 
-                      ');'));
-run;
