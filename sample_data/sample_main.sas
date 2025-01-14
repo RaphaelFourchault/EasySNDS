@@ -122,6 +122,7 @@ quit;
 
         /* Référentiels */ 
 
+%ext_referentiels(table=ir_ben_r, produit=oravue);
 %ext_referentiels(table=ir_imb_r, produit=oravue);
 %ext_referentiels(table=ir_orc_r, produit=oravue);
 %ext_referentiels(table=ir_vac_f, produit=consopat);
