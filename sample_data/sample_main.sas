@@ -9,7 +9,7 @@
     
 /* Bornes temporelles de l'échantillon - à modifier selon les besoins */
 %let DEBUT = 20180101; /*Date de D�but de Soins sous la forme AAAAMMJJ, conserver le nom de la variable **/
-%let FIN = 20181231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. **/
+%let FIN = 20201231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. **/
 
 %let taille_echantillon = 50; /* Taille de l'échantillon - à modifier selon les besoins */ 
 
@@ -40,7 +40,7 @@ LIBNAME sample "&chemin_sample";
 
 proc import 
     datafile="%sysget(HOME)/sasdata/sasdata1/prg/echantillonage/ext_pmsi/tables_c_cstc.txt"
-    out=work.variables
+    out=work.variables_patient_tables
     dbms=dlm
     replace;
     delimiter=',';
@@ -165,7 +165,7 @@ quit;
 %macro c_cstc_tables();
     %do annee = &annee_debut %to &annee_fin;
         data _null_;
-            set work.variables;
+            set work.variables_patient_tables;
             call execute(cats('%nrstr(%extract_pmsi_c_cstc_join_keys)(', 
                               "&annee", 
                               ',', produit, 
@@ -193,8 +193,71 @@ quit;
                               ',', etab_num, 
                               ');'));
         run;
+        /* Suppression des tables contenant les clés de jointure pour l'année*/ 
+            /* MCO c */
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE MCO_&annee.C_join_keys
+            ) by oracle;
+            disconnect from oracle;
+        quit;
+            /* MCO CSTC */
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE MCO_&annee.CSTC_join_keys
+            ) by oracle;
+            disconnect from oracle;
+        quit;
+            /* SSR C */
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE SSR_&annee.C_join_keys
+            ) by oracle;
+            disconnect from oracle;
+        quit;
+            /* SSR CSTC */
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE SSR_&annee.CSTC_join_keys
+            ) by oracle;
+            disconnect from oracle;
+        quit;
+            /* HAD C */
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE HAD_&annee.C_join_keys
+            ) by oracle;
+            disconnect from oracle;
+        quit;
+            /* RIP C */ 
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE RIP_&annee.C_join_keys
+            ) by oracle;
+            disconnect from oracle;
+        quit;
     %end;
+
 %mend all_tables;
+
+%c_cstc_tables();
+%all_tables();
+
+/* Suppression de la table IR_BEN_R_ECH */ 
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE IR_BEN_R_ECH 
+    ) by oracle;
+    disconnect from oracle;
+quit;
 
 /* Désactivation des options de vérification de la syntaxe */
 
