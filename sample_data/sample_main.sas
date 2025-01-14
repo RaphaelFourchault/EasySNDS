@@ -154,44 +154,47 @@ quit;
 
     /* Extraction PMSI */
 /* Années de début et de fin */
-*/
+
 %let annee_debut = %substr(&DEBUT, 3, 2);
 %let annee_fin = %substr(&FIN, 3, 2);
 
 
         /* Tables de chaînage */
 /* On boucle sur les lignes du fichier contenant les clés de jointure, et sur l'année */
-
-%do annee = &annee_debut %to &annee_fin;
-    data _null_;
-        set work.variables;
-        call execute(cats('%nrstr(%extract_pmsi_c_cstc_join_keys)(', 
-                          "&annee", 
-                          ',', produit, 
-                          ',', table, 
-                          ',', sej_num, 
-                          ',', etab_num, 
-                          ');'));
-    run;
-%end;
+/* à encapsuler dans une macro */ 
+%macro c_cstc_tables();
+    %do annee = &annee_debut %to &annee_fin;
+        data _null_;
+            set work.variables;
+            call execute(cats('%nrstr(%extract_pmsi_c_cstc_join_keys)(', 
+                              "&annee", 
+                              ',', produit, 
+                              ',', table, 
+                              ',', sej_num, 
+                              ',', etab_num, 
+                              ');'));
+        run;
+    %end;
+%mend c_cstc_tables;
 
         /* Tables détaillées */ 
 
         /*idem */ 
-
-%do annee = &annee_debut %to &annee_fin;
-    data _null_;
-        set work.variables;
-        call execute(cats('%nrstr(%extract_pmsi_all)(', 
-                          "&annee", 
-                          ',', produit, 
-                          ',', table, 
-                          ',', table_c,
-                          ',', sej_num, 
-                          ',', etab_num, 
-                          ');'));
-    run;
-%end;
+%macro all_tables();
+    %do annee = &annee_debut %to &annee_fin;
+        data _null_;
+            set work.variables;
+            call execute(cats('%nrstr(%extract_pmsi_all)(', 
+                              "&annee", 
+                              ',', produit, 
+                              ',', table, 
+                              ',', table_c,
+                              ',', sej_num, 
+                              ',', etab_num, 
+                              ');'));
+        run;
+    %end;
+%mend all_tables;
 
 /* Désactivation des options de vérification de la syntaxe */
 
