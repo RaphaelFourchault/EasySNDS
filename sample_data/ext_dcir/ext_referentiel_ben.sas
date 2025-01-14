@@ -2,7 +2,7 @@
 
 %macro ext_referentiels(table, produit);
     PROC SQL;
-        CREATE TABLE sample.&table._temp AS 
+        CREATE TABLE sample.&table AS 
         SELECT 
             &table..*
         FROM &produit..&table t1 /* Sélection des ligne de la table ER_&table._F correspondant aux clés de jointure de ER_PRS_F sélectionnées */ 
