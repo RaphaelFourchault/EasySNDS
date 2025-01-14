@@ -64,15 +64,15 @@ run;
 
     /* Tirage au sort de n ben_nir_psa */
 
-/* Ce code permet de créer un échantillon à partir d'une base de 1000 ben_nir_psa tirés au hasard */
+/* Ce code permet de créer un échantillon à partir d'une base de N ben_nir_psa tirés au hasard */
 /* On récupère ensuite la liste des BEN_IDT_ANO associés à ces ben_nir_psa */
 /* Enfin, on récupère la liste complète des ben_nir_psa associés aux ben_idt_ano */ 
 
 
-/* 1. Récupération de 1000 ben_nir_psa et ben_idt_ano */ 
+/* 1. Récupération de N ben_nir_psa et ben_idt_ano */ 
 
 PROC SURVEYSELECT DATA=ORAVUE.IR_BEN_R() 
-	OUT=WORK.SampleIR_BEN_R1000
+	OUT=WORK.SampleIR_BEN_RN
 	METHOD=SRS
 	N=&taille_echantillon;
 	ID BEN_IDT_ANO BEN_IDT_TOP BEN_NIR_PSA BEN_NIR_ANO BEN_RNG_GEM;
@@ -82,8 +82,8 @@ QUIT;
 
 
 /* 2. Copie dans ORAUSER */ 
-data orauser.IR_BEN_R1000;
-	set work.SampleIR_BEN_R1000;
+data orauser.IR_BEN_RN;
+	set work.SampleIR_BEN_RN;
 run;
 
 /* 3. Récupération de tous les ben_nir_psa associés */ 
@@ -96,7 +96,7 @@ proc sql;
 	        ir.ben_nir_psa,
 			ir.ben_rng_gem
 	    FROM 
-			IR_BEN_R1000 ir_ech 
+			IR_BEN_RN ir_ech 
 			JOIN IR_BEN_R ir USING(ben_idt_ano)
 	);
 	disconnect from oracle ; 
@@ -113,7 +113,7 @@ RUN;
 proc sql;
     %connectora
     execute (
-        DROP TABLE IR_BEN_R1000 
+        DROP TABLE IR_BEN_RN 
     ) by oracle;
     disconnect from oracle;
 quit;
