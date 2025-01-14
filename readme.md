@@ -1,1 +1,1 @@
-** À lire avant utilisation **
+**À lire avant utilisation**
