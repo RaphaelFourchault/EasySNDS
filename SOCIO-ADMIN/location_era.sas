@@ -1,3 +1,10 @@
+%let DEBUT = 20160101; /*Date de D�but de Soins sous la forme AAAAMMJJ, conserver le nom de la variable **/
+%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. **/
+
+/* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
+%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en param�tre de la requete. Si 0 La date de fin de soins sera celle du derni�r  mois dispo**/
+%LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apr�s Date de Fin de Soins  Modification du Param�tre non n�c�ssaire si si BORNE=0 **/
+
 /* Étape 1 */ 
 /* Récupérer les mois et années des localisations */ 
 /* Créer les clés de jointure */ 
@@ -20,8 +27,8 @@ data orauser.sampER_PRS_F;
 run;
 
 /* Récupérer les mois et années de localisation */ 
-
-proc sql; 
+/* Pour traiter cette table, il vaudrait mieux utiliser la magic_loop*/ 
+    PROC SQL;    
     %connectora;
 	CREATE TABLE ORAUSER.location_data AS 
 	SELECT * from connection to Oracle (
@@ -44,11 +51,12 @@ proc sql;
                 ELSE SUBSTR(ben_res_dpt,2,2)||ben_res_com
             END city_zip_code
 	    FROM 
-			sampER_PRS_F prs
+			sampER_PRS_F prs 
         JOIN PERSON_IDENTIFIERS USING(ben_nir_psa,ben_rng_gem) 
-	);
-disconnect from oracle ; 
-QUIT;
+        WHERE ben_res_dpt != '999' );
+    disconnect from oracle ; 
+    QUIT;
+
 
 /* Ici on effectuerait la jointure avec la table LOCATION pour récupérer l'ID correspondant à flx_trt_dtd, en attendant, on met location_id à 0 */ 
 
@@ -62,7 +70,8 @@ proc sql;
             location_year,
             location_month,
             0 AS location_id, /* ID vide pour le moment */ 
-            city_zip_code /*à remplacer par location_id */ 
+            city_zip_code,/*à remplacer par location_id */ 
+            flx_trt_dtd /*on garde la date pour prendre la dernière localisation dans le mois */ 
 	    FROM 
 			location_data ld 
         --JOIN LOCATION USING(city_zip_code)
@@ -82,7 +91,8 @@ proc sql;
             location_year,
             location_month,
             0 AS location_id, /* ID vide pour le moment */ 
-            city_zip_code /*à remplacer par location_id */ 
+            city_zip_code, /*à remplacer par location_id */ 
+            flx_trt_dtd
 	    FROM 
 			with_location_id wli
         GROUP BY 
@@ -91,61 +101,128 @@ proc sql;
             location_year,
             location_month,
             location_id,
-            city_zip_code
+            city_zip_code,
+            flx_trt_dtd
 	);
 	
 disconnect from oracle ; 
 QUIT;
 
 /* On repère la localisation précédente pour un mois et une année donnée, ce qui permet de créer un id correspondant à la période passée dans un lieu */ 
-
+/* Dans un premier temps, on sélectionne le dernier changement du mois repéré. */ 
 proc sql; 
     %connectora;
-	CREATE TABLE ORAUSER.location_era_ids AS 
+	CREATE TABLE ORAUSER.location_changes AS 
 	SELECT * from connection to Oracle (
-	   	WITH location_changes AS (
+        WITH add_row_number AS (
             SELECT 
                 ben_nir_psa,
                 ben_rng_gem,
                 location_year, 
                 location_month,
                 city_zip_code,
-                LAG(city_zip_code) OVER (PARTITION BY ben_nir_psa,
-                    ben_rng_gem ORDER BY location_year, location_month) AS prev_location /* On repère la localisation précédemment enregistrée 
-                    Ici, on utilise zip_code, mais dans la version finale, on devra utiliser location_id*/
+                location_id,
+                flx_trt_dtd,
+                ROW_NUMBER() OVER(PARTITION by ben_nir_psa, ben_rng_gem, location_year, location_month 
+                        ORDER BY flx_trt_dtd ASC) AS rn /* On donne un id incrémental aux lignes */
             FROM 
                 location_grouped lg
         ),
-        incremented_ids AS (
+        last_change_of_month AS (
+            SELECT 
+                *
+            FROM add_row_number
+            WHERE rn = 1
+        )
+/* On repère les localisations précédentes */ 
+
+        SELECT 
+            ben_nir_psa,
+            ben_rng_gem,
+            location_year, 
+            location_month,
+            city_zip_code,
+            location_id,
+            LAG(city_zip_code) OVER (PARTITION BY ben_nir_psa,
+                ben_rng_gem ORDER BY location_year ASC, location_month ASC, flx_trt_dtd DESC) AS prev_location /* On repère la localisation précédemment enregistrée 
+                    Ici, on utilise zip_code, mais dans la version finale, on devra utiliser location_id*/
+        FROM 
+            last_change_of_month);
+
+disconnect from oracle ; 
+QUIT;
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.change_flag AS 
+    SELECT * from connection to Oracle (
             SELECT 
                 ben_nir_psa,
                 ben_rng_gem, 
                 location_year,
                 location_month,
                 city_zip_code,
+                location_id,
+                prev_location,
                 CASE 
                     WHEN city_zip_code = prev_location THEN 0
                     ELSE 1 /* Si on observe un changement des de localisation, on met un tag à 1, 0 sinon. */
                 END AS location_change_flag
             FROM 
                 location_changes
-        )
+        );
+disconnect from oracle ; 
+QUIT;
 
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.compute_ids AS 
+    SELECT * from connection to Oracle (
         SELECT 
             ben_nir_psa,
             ben_rng_gem,
             location_year,
             location_month,
             city_zip_code, 
+            location_id,
             SUM(location_change_flag) OVER (PARTITION BY ben_nir_psa, ben_rng_gem ORDER BY location_year, location_month) AS id /* On crée un identifiant incrémental 
             correspondant à la période passée dans un lieu */ 
         FROM 
-            incremented_ids
+            change_flag
+        );
+disconnect from oracle ; 
+QUIT;
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.location_era_ids AS 
+    SELECT * from connection to Oracle (
+        SELECT 
+            ben_nir_psa,
+            ben_rng_gem,
+            location_year,
+            location_month,
+            city_zip_code, 
+            id,
+            location_id
+        FROM 
+            compute_ids
+        GROUP BY
+            ben_nir_psa,
+            ben_rng_gem,
+            location_year,
+            location_month,
+            city_zip_code, 
+            id,
+            location_id
         ORDER BY 
             ben_nir_psa,
-            ben_rng_gem, 
+            ben_rng_gem,
             location_year,
-            location_month
+            location_month,
+            city_zip_code, 
+            id,
+            location_id
 
 
 	);
@@ -165,6 +242,7 @@ proc sql;
             location_month,
             city_zip_code,
             id,
+            location_id,
             MIN(location_year) KEEP (DENSE_RANK FIRST 
                 ORDER BY id, location_year, location_month) 
                 OVER (PARTITION BY ben_nir_psa, ben_rng_gem, id) AS location_start_year,
@@ -194,6 +272,7 @@ proc sql;
             DISTINCT
             ben_nir_psa,
             ben_rng_gem,
+            location_id,
             location_start_year,
             location_start_month,
             location_end_year,
@@ -252,6 +331,30 @@ proc sql;
     %connectora
     execute (
         DROP TABLE start_end_dates
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE location_changes
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE compute_ids
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE change_flag
     ) by oracle;
     disconnect from oracle;
 quit;
