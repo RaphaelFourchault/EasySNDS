@@ -17,7 +17,9 @@ Le calcul de ces tables se fait donc **hors du portail de la CNAM**, à l'aide d
 - des communes (lien)
 - des établissement (lien)
 - des médicaments (lien)
-**ATTENTION** : Il ne faut ajouter que les nouveaux fichiers et remplacer ceux qui ne ont été mis à jour. En pratique :
+
+**ATTENTION** : Il ne faut ajouter que les nouveaux fichiers et ne remplacer que ceux qui ont été mis à jour. En pratique :
+
 - Pour les communes : tous les fichiers doivent être changé chaque nouvelle année
 - Pour les établissements : il faut remplacer le fichier de l'année n-1 par celui de l'année n, et ajouter le fichier n-1 téléchargé dans l'historique. **Il ne faut surtout pas modifier les autres fichiers d'historique car des corrections d'erreurs ont été apportées.**
 - Pour les médicament *TO COMPLETE* 
