@@ -10,7 +10,7 @@
 
 Dans ce schéma relationnel, trois tables ne sont pas créées à partir des données du SNDS, mais à partir de sources de données externes :
 - LOCATION : contient les communes INSEE et les adresses des établissements de santé  
-- CARE_SITE : contient la liste des établissements géographiques avec leur localisation (clé qui pointe vcers une ligne de la table LOCATION) 
+- CARE_SITE : contient la liste des établissements géographiques avec leur localisation (clé qui pointe vers une ligne de la table LOCATION) 
 - DRUG : contient la liste des médicaments à plusieurs niveaux de granularité (UCD et CIP)
 
 Le calcul de ces tables se fait donc **hors du portail de la CNAM**, à l'aide des notebooks et des fichiers mis à disposition. Il n'est pas nécessaire de faire tourner ces codes à chaque utilisation, le résultat se trouvant dans un fichier *COMMON_DATA/TABLE/table.txt* pouvant être importé directement sur le portail de la CNAM. Si on a besoin d'une mise à jour, il faut télécharger les nouveaux fichiers : 
