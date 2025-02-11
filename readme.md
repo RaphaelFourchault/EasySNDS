@@ -21,5 +21,5 @@ Le calcul de ces tables se fait donc **hors du portail de la CNAM**, à l'aide d
 **ATTENTION** : Il ne faut ajouter que les nouveaux fichiers et ne remplacer que ceux qui ont été mis à jour. En pratique :
 
 - Pour les communes : tous les fichiers doivent être changés chaque nouvelle année
-- Pour les établissements : il faut remplacer le fichier de l'année n-1 par celui de l'année n, et ajouter le fichier n-1 téléchargé dans l'historique. **Il ne faut surtout pas modifier les autres fichiers d'historique car des corrections d'erreurs ont été apportées.**
+- Pour les établissements : avant mise à jour pour l'année n, on dispose d'un fichier partiel de l'année n-1 dans *input_files/etablissements* qu'il faudra remplacer et des fichiers d'historique de 2004 à n-2 dans le dossier *input_files/etablissements/etablissements_historique*. Il faut remplacer le fichier partiel de l'année n-1 par celui de l'année n, et télécharger le fichier n-1 consolidé et l'ajouter dans l'historique (*input_files/etablissements/etablissements_historique*). **Il ne faut surtout pas modifier les autres fichiers d'historique car des corrections d'erreurs ont été apportées.**
 - Pour les médicament *TO COMPLETE* 
