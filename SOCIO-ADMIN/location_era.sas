@@ -74,7 +74,7 @@ proc sql;
             flx_trt_dtd /*on garde la date pour prendre la dernière localisation dans le mois */ 
 	    FROM 
 			location_data ld 
-        --JOIN LOCATION USING(city_zip_code)
+        --JOIN LOCATION l USING(city_zip_code) and flx_trt_dtd BETWEEN l.validity_start_date AND l.validity_end_date
 	);
 disconnect from oracle ; 
 QUIT;
