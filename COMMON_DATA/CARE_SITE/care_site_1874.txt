@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-MAISON DE RETRAITE  LA RETRAITE,250004322,7fe593f269c6af732a65e1fe0685f78377f2822737f39da4c185ec5e65079083,1874-01-01,2006-08-31,2500043221874-01-012006-08-31,0082259ea1e9d571cd130fd2bd4a0c5fab4e2b6bd33249b1c80a51c8ee23665c,1874,1872

@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-CH PAUL GUIRAUD,940000631,147b0250019adb3e682a489d1126ed7e2ae09c09879299ae82e3576b4210987c,1884-04-01,2099-12-30,9400006311884-04-012099-12-30,a6d22b22d2131e41e50b970bc56bc31368d8b581190685442ccec7b6435019e2,1884,1884

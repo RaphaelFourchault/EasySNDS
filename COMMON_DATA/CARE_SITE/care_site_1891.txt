@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-RESIDENCE SAINT-ANTOINE,080003312,9761c929a7bf7978ebf527f73f749be28101eabf611aacd60af2fe531e683c50,1891-01-01,2006-06-27,0800033121891-01-012006-06-27,29aa4796fc21bc0148c27015644a18db087fa7b45d356ca058b3be4739036c2a,1891,1890

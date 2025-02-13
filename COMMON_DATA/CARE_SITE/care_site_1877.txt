@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-"EHPAD ""SAINT JOSEPH"" - SOURDEVAL",500002332,3f0c3fa9264e5c7a345e9ba0b64718dabd6318b51c629aacca68adb708ac71da,1877-04-20,2009-02-23,5000023321877-04-202009-02-23,31b760924fec5f76db3b359b4a2ae5d390f57a08826f25fa2d92fa348080849e,1877,1875

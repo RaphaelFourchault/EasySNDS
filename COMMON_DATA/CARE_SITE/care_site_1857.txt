@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-MAISON DE RETRAITE LE PARC,820000222,5469d9ec07871118ec87b002b21b4c1665a4ad85d83fb0c3af608549561677fb,1857-01-01,2012-01-25,8200002221857-01-012012-01-25,e1735665764afc420912e3f5a3cee09b9da9216c2de7cb4a7ef9bd8b757d92f1,1857,1857

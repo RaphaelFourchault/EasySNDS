@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-"MAISON D'ENFANTS ""PIERRE RAYER""",140002478,1f4969ae4b93156b9bb5d8e468d930bf9e7aeeeb9e6f39fc2c4b5ab4bfe23af6,1870-01-01,2013-09-10,1400024781870-01-012013-09-10,e304db5c3351798edc0aef432b76254c81277ae18b3fb51e4674185d8b18b29a,1870,1869

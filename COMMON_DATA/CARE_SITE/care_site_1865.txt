@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-M.D.R. MA MAISON LA TRONCHE,380785220,43e338a38d77146067ef4a7018af226546f02ec0baee45901460684e2a0ce633,1865-03-29,2010-10-04,3807852201865-03-292010-10-04,015a7fbd7677da43565e42cfe8774fd8d210e87412e2739967b7ee963a5e20da,1865,1863

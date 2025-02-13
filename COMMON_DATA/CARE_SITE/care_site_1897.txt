@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-EHPAD  SAINT- ROME,240002162,4888baf55662f8377a4d5898a11b1fe225ee3ab56cf88f27707d1f1b9bb08c7f,1897-10-01,2014-12-28,2400021621897-10-012014-12-28,70ec289bc4df3340afe64797a41b91d3fb168485d749da0fe0d3722c30c5755a,1897,1896

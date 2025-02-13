@@ -1,2 +1,0 @@
-care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
-EHPAD  TERRE-NEGRE,330781428,73f828cb30509c11f7f5fa8fe6a0a0202b0b92147d6eecfae0a9c621066195f7,1827-04-01,2019-02-18,3307814281827-04-012019-02-18,c89418485c2472e6e0b69a50d9f7f550458801744595d0736b492f133a77f406,1827,1827
