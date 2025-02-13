@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+MAISON DE RETRAITE ST JOSEPH,900003260,68524799782cc812dd454a998c4ad53368e530a8ce05c0b71a9a56e56143a561,1882-01-01,2012-02-27,9000032601882-01-012012-02-27,03b21872b19336d23eb5c3d9a1f335407db0b1088e01a8d070e40188813c78f2,1882,1881

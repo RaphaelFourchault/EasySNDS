@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+"EHPAD ""SAINTE-ANNE""",610781270,0e324aad5836dd664a2f78227890f51999fbc65db2aa37a35d2c52380db06fa4,1886-01-01,2011-07-07,6107812701886-01-012011-07-07,0d0ea0288877fad81dce66ab8045f69a1cdaa98033d83f3b34402c3f50aa1663,1886,1884

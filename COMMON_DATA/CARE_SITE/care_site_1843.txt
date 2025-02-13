@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+MAISON DE RETRAITE PROTESTANTE,820000099,39f41ce04d710f10daca4a89c82a1e4347fe36121487985d4add42f8554f239a,1843-01-01,2099-12-30,8200000991843-01-012099-12-30,1befca824812427d22b8d9b1f0d7538372d8aa0f395c2528f9a11f3640748d5f,1843,1842

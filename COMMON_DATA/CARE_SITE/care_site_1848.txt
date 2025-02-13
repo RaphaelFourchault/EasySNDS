@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+"MAISON RETRAITE ""ST COEUR DE MARIE""",500004718,bf82d7cac778eea86aef767d1f40051ccf7bb5b0435bf017bd02703ddb17e046,1848-10-30,2008-12-18,5000047181848-10-302008-12-18,87d275e50fd2b380f61f8c8f485c190d3f94ce839599a39f1db74867e2f8ff9e,1848,1848

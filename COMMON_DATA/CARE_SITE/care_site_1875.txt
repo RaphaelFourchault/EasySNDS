@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+EHPAD  TIBERIADE,240007450,a62d588f027f6fda07da9e881e05a4770c4679a54a643959ef06866f53afbd77,1875-01-01,2010-09-02,2400074501875-01-012010-09-02,b34eba75f9ff26df308e5bc8e13f8812f93c229db07608bc1bddca1480d7a874,1875,1875

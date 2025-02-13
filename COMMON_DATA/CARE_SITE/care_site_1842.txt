@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+EHPAD  SAINTE  MARTHE,240005132,eee31b11434cd2c04483e85ad736758434a1f9e98ce97e03944ba8899699c840,1842-10-15,2011-09-18,2400051321842-10-152011-09-18,64e2d086eee5118ed9239bcda24e7f3e49fec895eea6df1039d69dc4b1440a79,1842,1842

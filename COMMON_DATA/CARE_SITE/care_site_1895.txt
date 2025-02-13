@@ -1,0 +1,2 @@
+care_site_name,care_site_registration_number,location_id,validity_start_date,validity_end_date,care_site_id,care_site_id_bis,year,year_range
+"MAISON DE RETRAITE ""MA MAISON""",470001694,3881dbabeceb6c49dee019417d9d3140f8428246eae0e16a69df27b03a1339f9,1895-12-31,2006-03-22,4700016941895-12-312006-03-22,73927f09489f591a90729151f858ee53e8f04c0bdd6a24d3b2a05f64b9ab7cfd,1895,1893
