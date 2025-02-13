@@ -1,0 +1,44 @@
+%let DEBUT = 20160101; /*Date de D�but de Soins sous la forme AAAAMMJJ, conserver le nom de la variable **/
+%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. **/
+
+/* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
+%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en param�tre de la requete. Si 0 La date de fin de soins sera celle du derni�r  mois dispo**/
+%LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apr�s Date de Fin de Soins  Modification du Param�tre non n�c�ssaire si si BORNE=0 **/
+
+/* Étape 1 */ 
+/* Récupérer les mois et années des localisations */ 
+/* Créer les clés de jointure */ 
+
+/* Étape 2 */ 
+/* Récupérer l'identifiant de localisation correspondant à la date et au code de la CNAM */ 
+
+/* Si on fonctionne à partir d'un échantillon, on doit s'assurer que la bibliothèque sample est bien déclarée */
+
+%let chemin_sample = %sysget(HOME)/sasdata/sasdata1/sample;
+LIBNAME sample "&chemin_sample";
+
+/* Les échantillons sont stockés dans des tables SAS */
+/* La généralisation en vue impose de stocker dans ORAUSER le temps de la création pour la réplicabilité (il faut requêter des tables ORACLE)*/ 
+
+/* Ici, on a besoin des table ER_PRS_F, ER_PHA_F, ER_UCD_F du DCIR on les copie donc dans ORAUSER */ 
+
+data orauser.sampER_PRS_F;
+    set sample.ER_PRS_F;
+run;
+
+data orauser.sampER_PHA_F;
+    set sample.ER_PHA_F;
+run;
+
+data orauser.sampER_UCD_F;
+    set sample.ER_UCD_F;
+run;
+
+/* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables affineés, en sélectionnant les champs utiles */
+
+/* Puis on calcule le champs quantity avant prise en compte des régularisations. À ce stade, on garde toujours les clés de jointure du DCIR */
+
+/* Puis il faut faire les jointures nécessaires avec les tables CARE_SITE ET DRUG, à ce stade on garde toujours les clés de jointure du DCIR */
+
+/* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num, org_cle_new 
+Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
