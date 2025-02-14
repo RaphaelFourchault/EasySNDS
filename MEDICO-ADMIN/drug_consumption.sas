@@ -36,7 +36,7 @@ run;
 
 /* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables affineés, en sélectionnant les champs utiles */
 
-/* Jointure ER_UCD_F */
+/* Jointure ER_UCD_F */ /*Rappel : on voulait garder les clés de jointure, et il faut récupérer les identifiants d'une visite */ 
 proc sql; 
     %connectora;
 	CREATE TABLE ORAUSER.PRS_UCD AS 
@@ -46,8 +46,9 @@ proc sql;
             prs.ben_rng_gem,
             prs.pre_pre_dtd,
             prs.exe_soi_dtd,
-            
-	        
+            prs.etb_pre_fin,
+            ucd.ucd_ucd_cod,
+            ucd.ucd_dlv_nbr
 	    FROM 
 			sampER_PRS_F prs
             JOIN sampER_UCD_F ucd USING(
@@ -61,6 +62,40 @@ proc sql;
                             REM_TYP_AFF,
                             ORG_CLE_NUM
                             )
+        WHERE prs.etb_pre_fin IS NOT NULL /* On veut connaître l'établissement */ 
+           AND ucd.ucd_ucd_cod IS NOT NULL /* Un médicament doit être renseigné */ 
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Jointure ER_PHA_F */ 
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.PRS_PHA AS 
+	SELECT * from connection to Oracle (
+	   	SELECT   
+            prs.ben_nir_psa,
+            prs.ben_rng_gem,
+            prs.pre_pre_dtd,
+            prs.exe_soi_dtd,
+            prs.etb_pre_fin,
+            pha.pha_prs_c13,
+            pha.pha_act_qsn
+	    FROM 
+			sampER_PRS_F prs
+            JOIN sampER_PHA_F pha USING(
+                            DCT_ORD_NUM,
+                            FLX_DIS_DTD,
+                            FLX_EMT_NUM, 
+                            FLX_EMT_ORD,
+                            FLX_EMT_TYP,
+                            FLX_TRT_DTD, 
+                            PRS_ORD_NUM,
+                            REM_TYP_AFF,
+                            ORG_CLE_NUM
+                            )
+        WHERE prs.etb_pre_fin IS NOT NULL /* On veut connaître l'établissement */ 
+            AND pha.pha_prs_c13 IS NOT NULL /* Un médicament doit être renseigné */ 
         );
 	disconnect from oracle ; 
 QUIT;
