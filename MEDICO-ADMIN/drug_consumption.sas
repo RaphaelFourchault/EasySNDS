@@ -36,9 +36,38 @@ run;
 
 /* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables affineés, en sélectionnant les champs utiles */
 
+/* Jointure ER_UCD_F */
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.PRS_UCD AS 
+	SELECT * from connection to Oracle (
+	   	SELECT   
+            prs.ben_nir_psa,
+            prs.ben_rng_gem,
+            prs.pre_pre_dtd,
+            prs.exe_soi_dtd,
+            
+	        
+	    FROM 
+			sampER_PRS_F prs
+            JOIN sampER_UCD_F ucd USING(
+                            DCT_ORD_NUM,
+                            FLX_DIS_DTD,
+                            FLX_EMT_NUM, 
+                            FLX_EMT_ORD,
+                            FLX_EMT_TYP,
+                            FLX_TRT_DTD, 
+                            PRS_ORD_NUM,
+                            REM_TYP_AFF,
+                            ORG_CLE_NUM
+                            )
+        );
+	disconnect from oracle ; 
+QUIT;
+
 /* Puis on calcule le champs quantity avant prise en compte des régularisations. À ce stade, on garde toujours les clés de jointure du DCIR */
 
-/* Puis il faut faire les jointures nécessaires avec les tables CARE_SITE ET DRUG, à ce stade on garde toujours les clés de jointure du DCIR */
+/* Puis il faut faire les jointures nécessaires avec les tables PERSON_IDENTIFIERS, CARE_SITE ET DRUG, à ce stade on garde toujours les clés de jointure du DCIR */
 
 /* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num, org_cle_new 
 Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
