@@ -1,9 +1,9 @@
-%let DEBUT = 20160101; /*Date de D�but de Soins sous la forme AAAAMMJJ, conserver le nom de la variable **/
-%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. **/
+%let DEBUT = 20160101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
+%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
 
 /* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
-%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en param�tre de la requete. Si 0 La date de fin de soins sera celle du derni�r  mois dispo**/
-%LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apr�s Date de Fin de Soins  Modification du Param�tre non n�c�ssaire si si BORNE=0 **/
+%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en parametre de la requete. Si 0 La date de fin de soins sera celle du dernier  mois dispo*/
+%LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apres Date de Fin de Soins  Modification du Parametre non necessaire si si BORNE=0 */
 
 /* Étape 1 */ 
 /* Récupérer les mois et années des localisations */ 
@@ -34,21 +34,28 @@ data orauser.sampER_UCD_F;
     set sample.ER_UCD_F;
 run;
 
-/* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables affineés, en sélectionnant les champs utiles */
+/* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables affineés, en sélectionnant les champs utiles. */
+/* Jointure ER_UCD_F Rappel : on voulait garder les clés de jointure, et il faut récupérer les identifiants d'une visite */ 
 
-/* Jointure ER_UCD_F */ /*Rappel : on voulait garder les clés de jointure, et il faut récupérer les identifiants d'une visite */ 
 proc sql; 
     %connectora;
 	CREATE TABLE ORAUSER.PRS_UCD AS 
 	SELECT * from connection to Oracle (
 	   	SELECT   
-            prs.ben_nir_psa,
-            prs.ben_rng_gem,
-            prs.pre_pre_dtd,
-            prs.exe_soi_dtd,
-            prs.etb_pre_fin,
-            ucd.ucd_ucd_cod,
-            ucd.ucd_dlv_nbr
+            prs.ben_nir_psa, 
+            prs.ben_rng_gem,   
+            prs.pre_pre_dtd AS prescription_date,
+            prs.exe_soi_dtd AS collection_date, 
+            NULL            AS pharmacist_id,
+            prs.pfs_pre_num AS prescriptor_id,
+            prs.etb_pre_fin AS hospital_source_value,
+            CAST(SUBSTR(ucd.ucd_ucd_cod,-7) AS VARCHAR2(13)) AS drug_source_value,
+            SIGN(prs.prs_act_qte)* ucd.ucd_dlv_nbr AS quantity_source_value,
+            prs.exe_soi_amd,
+            prs.exe_soi_dtf, 
+            prs.prs_nat_ref, 
+            prs.org_cle_new,
+            prs.etb_pre_fin
 	    FROM 
 			sampER_PRS_F prs
             JOIN sampER_UCD_F ucd USING(
@@ -74,13 +81,20 @@ proc sql;
 	CREATE TABLE ORAUSER.PRS_PHA AS 
 	SELECT * from connection to Oracle (
 	   	SELECT   
-            prs.ben_nir_psa,
-            prs.ben_rng_gem,
-            prs.pre_pre_dtd,
-            prs.exe_soi_dtd,
-            prs.etb_pre_fin,
-            pha.pha_prs_c13,
-            pha.pha_act_qsn
+            prs.ben_nir_psa, 
+            prs.ben_rng_gem,   
+            prs.pre_pre_dtd AS prescription_date,
+            prs.exe_soi_dtd AS collection_date,
+            prs.pfs_exe_num AS pharmacist_id, 
+            prs.pfs_pre_num AS prescriptor_id,
+            NULL            AS hospital_id,
+            CAST(pha.pha_prs_c13 AS VARCHAR2(13)) AS drug_source_value,
+            pha.pha_act_qsn AS quantity_source_value,
+            prs.exe_soi_amd,
+            prs.exe_soi_dtf, 
+            prs.prs_nat_ref, 
+            prs.org_cle_new,
+            prs.etb_pre_fin
 	    FROM 
 			sampER_PRS_F prs
             JOIN sampER_PHA_F pha USING(
@@ -94,8 +108,21 @@ proc sql;
                             REM_TYP_AFF,
                             ORG_CLE_NUM
                             )
-        WHERE prs.etb_pre_fin IS NOT NULL /* On veut connaître l'établissement */ 
+        WHERE prs.pfs_exe_num IS NOT NULL /* On veut connaître le pharmacien */ 
             AND pha.pha_prs_c13 IS NOT NULL /* Un médicament doit être renseigné */ 
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* On joint les deux tables */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.select_fields AS 
+	SELECT * from connection to Oracle (
+	   	SELECT * FROM PRS_UCD
+        UNION ALL 
+        SELECT * FROM PRS_PHA
         );
 	disconnect from oracle ; 
 QUIT;
@@ -104,5 +131,5 @@ QUIT;
 
 /* Puis il faut faire les jointures nécessaires avec les tables PERSON_IDENTIFIERS, CARE_SITE ET DRUG, à ce stade on garde toujours les clés de jointure du DCIR */
 
-/* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num, org_cle_new 
+/* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num , org_cle_new 
 Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
