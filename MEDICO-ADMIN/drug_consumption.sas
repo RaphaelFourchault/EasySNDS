@@ -127,9 +127,20 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* Puis on calcule le champs quantity avant prise en compte des régularisations. À ce stade, on garde toujours les clés de jointure du DCIR */
-
 /* Puis il faut faire les jointures nécessaires avec les tables PERSON_IDENTIFIERS, CARE_SITE ET DRUG, à ce stade on garde toujours les clés de jointure du DCIR */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.join_person_care_site AS 
+	SELECT * from connection to Oracle (
+	   	SELECT
+        FROM 
+            select_fields sf 
+            JOIN PERSON_IDENTIFIERS pi USING(ben_nir_psa, ben_rng_gem)
+            LEFT JOIN CARE_SITE cs ON cs.hospital_source_value = SUBSTR(cs.care_site_registration_number, 8)
+        );
+	disconnect from oracle ; 
+QUIT;
 
 /* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num , org_cle_new 
 Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
