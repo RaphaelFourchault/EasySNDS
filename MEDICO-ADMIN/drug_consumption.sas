@@ -169,3 +169,87 @@ QUIT;
 
 /* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num , org_cle_new 
 Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.drug_consumption AS 
+	SELECT * from connection to Oracle (
+	   	SELECT
+            ben_nir_psa,
+            ben_rng_gem,
+            prescription_date,
+            collection_date,
+            pharmacist_id,
+            prescriptor_id,
+            hospital_id,
+            drug_source_value,
+            SUM(quantity_source_value) AS quantity
+        FROM 
+            join_person_care_site 
+        GROUP BY 
+            ben_nir_psa,
+            ben_rng_gem,
+            prescription_date,
+            collection_date,
+            pharmacist_id,
+            prescriptor_id,
+            hospital_id,
+            drug_source_value,
+            exe_soi_amd,
+            exe_soi_dtf, 
+            prs_nat_ref, 
+            org_cle_new,
+            etb_pre_fin
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Suppression des tables intermédiaires */ 
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_PRS_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_PHA_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_UCD_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE PRS_UCD
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE PRS_PHA
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE select_fields
+    ) by oracle;
+    disconnect from oracle;
+quit;
