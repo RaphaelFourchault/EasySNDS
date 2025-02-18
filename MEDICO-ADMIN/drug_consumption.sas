@@ -253,3 +253,11 @@ proc sql;
     ) by oracle;
     disconnect from oracle;
 quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE join_person_care_site
+    ) by oracle;
+    disconnect from oracle;
+quit;
