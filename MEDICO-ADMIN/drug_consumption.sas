@@ -49,13 +49,24 @@ proc sql;
             NULL            AS pharmacist_id,
             prs.pfs_pre_num AS prescriptor_id,
             prs.etb_pre_fin AS hospital_source_value,
+            /* Clés additionnelles d'identification d'une visite */
             CAST(SUBSTR(ucd.ucd_ucd_cod,-7) AS VARCHAR2(13)) AS drug_source_value,
             SIGN(prs.prs_act_qte)* ucd.ucd_dlv_nbr AS quantity_source_value,
             prs.exe_soi_amd,
             prs.exe_soi_dtf, 
             prs.prs_nat_ref, 
             prs.org_cle_new,
-            prs.etb_pre_fin
+            prs.etb_pre_fin,
+            /* On conserve les clés de jointure du DCIR */
+            DCT_ORD_NUM,
+            FLX_DIS_DTD,
+            FLX_EMT_NUM, 
+            FLX_EMT_ORD,
+            FLX_EMT_TYP,
+            FLX_TRT_DTD, 
+            PRS_ORD_NUM,
+            REM_TYP_AFF,
+            ORG_CLE_NUM
 	    FROM 
 			sampER_PRS_F prs
             JOIN sampER_UCD_F ucd USING(
@@ -90,11 +101,22 @@ proc sql;
             NULL            AS hospital_id,
             CAST(pha.pha_prs_c13 AS VARCHAR2(13)) AS drug_source_value,
             pha.pha_act_qsn AS quantity_source_value,
+            /* Clés additionnelles d'identification d'une visite */
             prs.exe_soi_amd,
             prs.exe_soi_dtf, 
             prs.prs_nat_ref, 
             prs.org_cle_new,
-            prs.etb_pre_fin
+            prs.etb_pre_fin,
+            /* On conserve les clés de jointure du DCIR */
+            DCT_ORD_NUM,
+            FLX_DIS_DTD,
+            FLX_EMT_NUM, 
+            FLX_EMT_ORD,
+            FLX_EMT_TYP,
+            FLX_TRT_DTD, 
+            PRS_ORD_NUM,
+            REM_TYP_AFF,
+            ORG_CLE_NUM
 	    FROM 
 			sampER_PRS_F prs
             JOIN sampER_PHA_F pha USING(
@@ -114,7 +136,7 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* On joint les deux tables */ 
+/* On concatène les deux tables */ 
 
 proc sql; 
     %connectora;
@@ -134,10 +156,13 @@ proc sql;
 	CREATE TABLE ORAUSER.join_person_care_site AS 
 	SELECT * from connection to Oracle (
 	   	SELECT
+            sf.*,
+			cs.care_site_id AS hospital_id
         FROM 
             select_fields sf 
-            JOIN PERSON_IDENTIFIERS pi USING(ben_nir_psa, ben_rng_gem)
-            LEFT JOIN CARE_SITE cs ON cs.hospital_source_value = SUBSTR(cs.care_site_registration_number, 8)
+            JOIN PERSON_IDENTIFIERS pi ON pi.ben_nir_psa = sf.ben_nir_psa AND pi.ben_rng_gem = sf.ben_nir_psa 
+            LEFT JOIN CARE_SITE cs ON sf.hospital_source_value = SUBSTR(cs.care_site_registration_number, 1, 8) AND sf.collection_date BETWEEN cs.validity_start_date AND cs.validity_end_date
+            /* JOIN DRUG table */
         );
 	disconnect from oracle ; 
 QUIT;
