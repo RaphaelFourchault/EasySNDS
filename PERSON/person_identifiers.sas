@@ -7,12 +7,16 @@ LIBNAME sample "&chemin_sample";
 /* La généralisation en vue impose de stocker dans ORAUSER le temps de la création pour la réplicabilité */ 
 
 /* Ici, on a besoin de la table IR_BEN_R */ 
+data orauser.sampIR_BEN_R;
+    set sample.IR_BEN_R;
+run;
 
 proc sql; 
     %connectora;
 	CREATE TABLE ORAUSER.PERSON_IDENTIFIERS AS 
 	SELECT * from connection to Oracle (
 	   	SELECT   
+			DISTINCT
 	        ir.ben_idt_ano AS ben_idt_ano,
 			ir.ben_nir_psa AS ben_nir_psa,
             ir.ben_rng_gem AS ben_rng_gem
