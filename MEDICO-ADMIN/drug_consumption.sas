@@ -153,16 +153,17 @@ QUIT;
 
 proc sql; 
     %connectora;
-	CREATE TABLE ORAUSER.join_person_care_site AS 
+	CREATE TABLE ORAUSER.join_person_care_site_drug AS 
 	SELECT * from connection to Oracle (
 	   	SELECT
             sf.*,
-			cs.care_site_id AS hospital_id
+			cs.care_site_id AS hospital_id,
+            COALESCE(d.drug_id, sf.drug_source_value) AS drug_id
         FROM 
             select_fields sf 
-            JOIN PERSON_IDENTIFIERS pi ON pi.ben_nir_psa = sf.ben_nir_psa AND pi.ben_rng_gem = sf.ben_nir_psa 
+            JOIN PERSON_IDENTIFIERS pi ON pi.ben_nir_psa = sf.ben_nir_psa AND pi.ben_rng_gem = sf.ben_rng_gem 
             LEFT JOIN CARE_SITE cs ON sf.hospital_source_value = SUBSTR(cs.care_site_registration_number, 1, 8) AND sf.collection_date BETWEEN cs.validity_start_date AND cs.validity_end_date
-            /* JOIN DRUG table */
+            LEFT JOIN DRUG d ON d.drug_id = sf.drug_source_value
         );
 	disconnect from oracle ; 
 QUIT;
@@ -170,11 +171,48 @@ QUIT;
 /* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num , org_cle_new 
 Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
 
+/* On calcule d'abord un id pour la visite */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.compute_visit_id AS 
+	SELECT * from connection to Oracle (
+	   	SELECT
+            RAWTOHEX(ben_nir_psa || 
+                ben_rng_gem || 
+                prescription_date || 
+                collection_date || 
+                COALESCE(pharmacist_id, '') || 
+                COALESCE(prescriptor_id, '') || 
+                COALESCE(hospital_id, '') || 
+                exe_soi_amd || 
+                COALESCE(exe_soi_dtf,collection_date) ||
+                prs_nat_ref ||
+                org_cle_new ||
+                COALESCE(etb_pre_fin, ''), 'SHA512') AS visit_id,
+            ben_nir_psa,
+            ben_rng_gem,
+            prescription_date,
+            collection_date,
+            pharmacist_id,
+            prescriptor_id,
+            hospital_id,
+            drug_id,
+            quantity_source_value
+        FROM 
+            join_person_care_site_drug
+     
+            
+        );
+	disconnect from oracle ; 
+QUIT;
+
 proc sql; 
     %connectora;
 	CREATE TABLE ORAUSER.drug_consumption AS 
 	SELECT * from connection to Oracle (
 	   	SELECT
+            visit_id,
             ben_nir_psa,
             ben_rng_gem,
             prescription_date,
@@ -182,11 +220,12 @@ proc sql;
             pharmacist_id,
             prescriptor_id,
             hospital_id,
-            drug_source_value,
+            drug_id,
             SUM(quantity_source_value) AS quantity
         FROM 
-            join_person_care_site 
+            compute_visit_id 
         GROUP BY 
+            visit_id,
             ben_nir_psa,
             ben_rng_gem,
             prescription_date,
@@ -194,12 +233,7 @@ proc sql;
             pharmacist_id,
             prescriptor_id,
             hospital_id,
-            drug_source_value,
-            exe_soi_amd,
-            exe_soi_dtf, 
-            prs_nat_ref, 
-            org_cle_new,
-            etb_pre_fin
+            drug_id
         );
 	disconnect from oracle ; 
 QUIT;
@@ -257,7 +291,16 @@ quit;
 proc sql;
     %connectora
     execute (
-        DROP TABLE join_person_care_site
+        DROP TABLE join_person_care_site_drug
+
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE compute_visit_id
     ) by oracle;
     disconnect from oracle;
 quit;
