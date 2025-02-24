@@ -74,7 +74,7 @@ proc sql;
             ld.flx_trt_dtd /*on garde la date pour prendre la dernière localisation dans le mois */ 
 	    FROM 
 			location_data ld 
-        LEFT JOIN LOCATION l ON ld.city_zip_code = l.zip_code and flx_trt_dtd BETWEEN l.validity_start_date AND l.validity_end_date
+        JOIN LOCATION l ON ld.city_zip_code = l.zip_code and flx_trt_dtd BETWEEN l.validity_start_date AND l.validity_end_date
 	);
 disconnect from oracle ; 
 QUIT;
@@ -90,8 +90,7 @@ proc sql;
             ben_rng_gem,
             location_year,
             location_month,
-            location_id, /* ID vide pour le moment */ 
-            city_zip_code, /*à remplacer par location_id */ 
+            location_id, 
             flx_trt_dtd
 	    FROM 
 			with_location_id wli
@@ -101,7 +100,6 @@ proc sql;
             location_year,
             location_month,
             location_id,
-            city_zip_code,
             flx_trt_dtd
 	);
 	
@@ -120,7 +118,6 @@ proc sql;
                 ben_rng_gem,
                 location_year, 
                 location_month,
-                city_zip_code,
                 location_id,
                 flx_trt_dtd,
                 ROW_NUMBER() OVER(PARTITION by ben_nir_psa, ben_rng_gem, location_year, location_month 
@@ -141,11 +138,9 @@ proc sql;
             ben_rng_gem,
             location_year, 
             location_month,
-            city_zip_code,
             location_id,
-            LAG(city_zip_code) OVER (PARTITION BY ben_nir_psa,
-                ben_rng_gem ORDER BY location_year ASC, location_month ASC, flx_trt_dtd DESC) AS prev_location /* On repère la localisation précédemment enregistrée 
-                    Ici, on utilise zip_code, mais dans la version finale, on devra utiliser location_id*/
+            LAG(location_id) OVER (PARTITION BY ben_nir_psa,
+                ben_rng_gem ORDER BY location_year ASC, location_month ASC, flx_trt_dtd DESC) AS prev_location /* On repère la localisation précédemment enregistrée */
         FROM 
             last_change_of_month);
 
@@ -161,11 +156,10 @@ proc sql;
                 ben_rng_gem, 
                 location_year,
                 location_month,
-                city_zip_code,
                 location_id,
                 prev_location,
                 CASE 
-                    WHEN city_zip_code = prev_location THEN 0
+                    WHEN location_id = prev_location THEN 0
                     ELSE 1 /* Si on observe un changement des de localisation, on met un tag à 1, 0 sinon. */
                 END AS location_change_flag
             FROM 
@@ -182,8 +176,7 @@ proc sql;
             ben_nir_psa,
             ben_rng_gem,
             location_year,
-            location_month,
-            city_zip_code, 
+            location_month, 
             location_id,
             SUM(location_change_flag) OVER (PARTITION BY ben_nir_psa, ben_rng_gem ORDER BY location_year, location_month) AS id /* On crée un identifiant incrémental 
             correspondant à la période passée dans un lieu */ 
@@ -201,8 +194,7 @@ proc sql;
             ben_nir_psa,
             ben_rng_gem,
             location_year,
-            location_month,
-            city_zip_code, 
+            location_month, 
             id,
             location_id
         FROM 
@@ -211,16 +203,14 @@ proc sql;
             ben_nir_psa,
             ben_rng_gem,
             location_year,
-            location_month,
-            city_zip_code, 
+            location_month, 
             id,
             location_id
         ORDER BY 
             ben_nir_psa,
             ben_rng_gem,
             location_year,
-            location_month,
-            city_zip_code, 
+            location_month, 
             id,
             location_id
 
@@ -240,7 +230,6 @@ proc sql;
             ben_rng_gem,
             location_year,
             location_month,
-            city_zip_code,
             id,
             location_id,
             MIN(location_year) KEEP (DENSE_RANK FIRST 
@@ -276,8 +265,7 @@ proc sql;
             location_start_year,
             location_start_month,
             location_end_year,
-            location_end_month,
-            city_zip_code /* on remplacera par location_id */
+            location_end_month
 	    FROM 
 			start_end_dates
 	);
