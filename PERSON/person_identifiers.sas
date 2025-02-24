@@ -11,6 +11,11 @@ data orauser.sampIR_BEN_R;
     set sample.IR_BEN_R;
 run;
 
+data orauser.sampIR_BEN_R;
+    set sample.IR_BEN_R;
+run;
+
+
 proc sql; 
     %connectora;
 	CREATE TABLE ORAUSER.PERSON_IDENTIFIERS AS 
@@ -25,3 +30,14 @@ proc sql;
 	);
 	disconnect from oracle ; 
 	QUIT;
+
+
+ /* On supprime la table intermédiaire */ 
+
+ proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampIR_BEN_R
+    ) by oracle;
+    disconnect from oracle;
+quit;
