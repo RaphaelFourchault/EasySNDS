@@ -65,16 +65,16 @@ proc sql;
 	CREATE TABLE ORAUSER.with_location_id AS 
 	SELECT * from connection to Oracle (
 	   	SELECT   
-	        ben_nir_psa, 
-            ben_rng_gem,
-            location_year,
-            location_month,
-            0 AS location_id, /* ID vide pour le moment */ 
-            city_zip_code,/*à remplacer par location_id */ 
-            flx_trt_dtd /*on garde la date pour prendre la dernière localisation dans le mois */ 
+	        ld.ben_nir_psa, 
+            ld.ben_rng_gem,
+            ld.location_year,
+            ld.location_month,
+            l.location_id, /* ID vide pour le moment */ 
+            ld.city_zip_code,/*à remplacer par location_id */ 
+            ld.flx_trt_dtd /*on garde la date pour prendre la dernière localisation dans le mois */ 
 	    FROM 
 			location_data ld 
-        --JOIN LOCATION l USING(city_zip_code) and flx_trt_dtd BETWEEN l.validity_start_date AND l.validity_end_date
+        LEFT JOIN LOCATION l ON ld.city_zip_code = l.zip_code and flx_trt_dtd BETWEEN l.validity_start_date AND l.validity_end_date
 	);
 disconnect from oracle ; 
 QUIT;
@@ -90,7 +90,7 @@ proc sql;
             ben_rng_gem,
             location_year,
             location_month,
-            0 AS location_id, /* ID vide pour le moment */ 
+            location_id, /* ID vide pour le moment */ 
             city_zip_code, /*à remplacer par location_id */ 
             flx_trt_dtd
 	    FROM 
