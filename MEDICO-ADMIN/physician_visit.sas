@@ -1,0 +1,215 @@
+%let DEBUT = 20160101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
+%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
+
+/* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
+%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en parametre de la requete. Si 0 La date de fin de soins sera celle du dernier  mois dispo*/
+%LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apres Date de Fin de Soins  Modification du Parametre non necessaire si si BORNE=0 */
+
+/* Étape 1 */ 
+/* Récupérer les mois et années des localisations */ 
+/* Créer les clés de jointure */ 
+
+/* Étape 2 */ 
+/* Récupérer l'identifiant de localisation correspondant à la date et au code de la CNAM */ 
+
+/* Si on fonctionne à partir d'un échantillon, on doit s'assurer que la bibliothèque sample est bien déclarée */
+
+%let chemin_sample = %sysget(HOME)/sasdata/sasdata1/sample;
+LIBNAME sample "&chemin_sample";
+
+/* Les échantillons sont stockés dans des tables SAS */
+/* La généralisation en vue impose de stocker dans ORAUSER le temps de la création pour la réplicabilité (il faut requêter des tables ORACLE)*/ 
+
+/* Ici, on a besoin des table ER_PRS_F, ER_ETE_F ET ER_PHA_F  du DCIR on les copie donc dans ORAUSER */ 
+
+data orauser.sampER_PRS_F;
+    set sample.ER_PRS_F;
+run;
+
+data orauser.sampER_ETE_F;
+    set sample.ER_ETE_F;
+run;
+
+data orauser.sampER_PHA_F;
+    set sample.ER_PHA_F;
+run;
+
+/* On a également besoin des tables ACE du MCO et du SSR */ 
+
+/* On doit d'abord effectuer les jointures entr ER_PRS_F et la tables affineés, en sélectionnant les champs utiles. */
+
+/* Lignes issues de ER_PRS_F sans ER_ETE_F ni ER_PHA_F */
+
+/* Lignes provenant des ACE en MCO et SSR */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.PRS_without_ETE_PHA AS 
+	SELECT * from connection to Oracle (
+        SELECT
+            prs.ben_nir_psa, 
+            prs.ben_rng_gem,   
+            prs.exe_soi_dtd AS visit_date, 
+            NULL            AS care_site_source_value,
+            CASE
+                WHEN pfs_exe_num = prs_mtt_num THEN 1
+                ELSE 0 
+            END is_responsible_practitionner,
+            prs.pfs_exe_num AS physician_id,
+            prs.pse_spe_cod,
+            prs.pse_act_nat,
+            /* Clés additionnelles d'identification d'une visite */
+            prs.pfs_exe_num,
+            prs.pfs_pre_num,
+            prs.exe_soi_amd,
+            prs.exe_soi_dtf, 
+            prs.prs_nat_ref, 
+            prs.org_cle_new,
+            prs.etb_pre_fin,
+            /* On conserve les clés de jointure du DCIR */
+            prs.DCT_ORD_NUM,
+            prs.FLX_DIS_DTD,
+            prs.FLX_EMT_NUM, 
+            prs.FLX_EMT_ORD,
+            prs.FLX_EMT_TYP,
+            prs.FLX_TRT_DTD, 
+            prs.PRS_ORD_NUM,
+            prs.REM_TYP_AFF,
+            prs.ORG_CLE_NUM
+        FROM 
+            sampER_PRS_F prs 
+            LEFT JOIN sampER_ETE_F ete ON
+                            prs.DCT_ORD_NUM = ete.DCT_ORD_NUM
+                            AND prs.FLX_DIS_DTD = ete.FLX_DIS_DTD
+                            AND prs.FLX_EMT_NUM = ete.FLX_EMT_NUM 
+                            AND prs.FLX_EMT_ORD = ete.FLX_EMT_ORD
+                            AND prs.FLX_EMT_TYP = ete.FLX_EMT_TYP
+                            AND prs.FLX_TRT_DTD = ete.FLX_TRT_DTD 
+                            AND prs.PRS_ORD_NUM = ete.PRS_ORD_NUM
+                            AND prs.REM_TYP_AFF = ete.REM_TYP_AFF
+                            AND prs.ORG_CLE_NUM = ete.ORG_CLE_NUM
+            LEFT JOIN sampER_PHA_F pha ON
+                            prs.DCT_ORD_NUM = pha.DCT_ORD_NUM
+                            AND prs.FLX_DIS_DTD = pha.FLX_DIS_DTD
+                            AND prs.FLX_EMT_NUM = pha.FLX_EMT_NUM 
+                            AND prs.FLX_EMT_ORD = pha.FLX_EMT_ORD
+                            AND prs.FLX_EMT_TYP = pha.FLX_EMT_TYP
+                            AND prs.FLX_TRT_DTD = pha.FLX_TRT_DTD 
+                            AND prs.PRS_ORD_NUM = pha.PRS_ORD_NUM
+                            AND prs.REM_TYP_AFF = pha.REM_TYP_AFF
+                            AND prs.ORG_CLE_NUM = pha.ORG_CLE_NUM
+            WHERE ete.DCT_ORD_NUM   IS NULL
+                AND ete.FLX_DIS_DTD IS NULL
+                AND ete.FLX_EMT_NUM IS NULL
+                AND ete.FLX_EMT_ORD IS NULL
+                AND ete.FLX_EMT_TYP IS NULL
+                AND ete.FLX_TRT_DTD IS NULL
+                AND ete.PRS_ORD_NUM IS NULL
+                AND ete.REM_TYP_AFF IS NULL
+                AND ete.ORG_CLE_NUM IS NULL
+                AND pha.DCT_ORD_NUM IS NULL
+                AND pha.FLX_DIS_DTD IS NULL
+                AND pha.FLX_EMT_NUM IS NULL
+                AND pha.FLX_EMT_ORD IS NULL
+                AND pha.FLX_EMT_TYP IS NULL
+                AND pha.FLX_TRT_DTD IS NULL
+                AND pha.PRS_ORD_NUM IS NULL
+                AND pha.REM_TYP_AFF IS NULL
+                AND pha.ORG_CLE_NUM IS NULL
+                AND dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+                AND prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hôpital */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.PRS_ETE_without_hospital AS 
+	SELECT * from connection to Oracle (
+        SELECT
+            prs.ben_nir_psa, 
+            prs.ben_rng_gem,   
+            prs.exe_soi_dtd AS visit_date, 
+            ete.etb_exe_fin AS care_site_source_value,
+            CASE
+                WHEN pfs_exe_num = prs_mtt_num THEN 1
+                ELSE 0 
+            END is_responsible_practitionner,
+            prs.pfs_exe_num AS physician_id,
+            prs.pse_spe_cod,
+            prs.pse_act_nat,
+            /* Clés additionnelles d'identification d'une visite */
+            prs.pfs_exe_num,
+            prs.pfs_pre_num,
+            prs.exe_soi_amd,
+            prs.exe_soi_dtf, 
+            prs.prs_nat_ref, 
+            prs.org_cle_new,
+            prs.etb_pre_fin,
+            /* On conserve les clés de jointure du DCIR */
+            prs.DCT_ORD_NUM,
+            prs.FLX_DIS_DTD,
+            prs.FLX_EMT_NUM, 
+            prs.FLX_EMT_ORD,
+            prs.FLX_EMT_TYP,
+            prs.FLX_TRT_DTD, 
+            prs.PRS_ORD_NUM,
+            prs.REM_TYP_AFF,
+            prs.ORG_CLE_NUM
+        FROM 
+            sampER_PRS_F prs 
+            JOIN sampER_ETE_F ete ON
+                            prs.DCT_ORD_NUM = ete.DCT_ORD_NUM
+                            AND prs.FLX_DIS_DTD = ete.FLX_DIS_DTD
+                            AND prs.FLX_EMT_NUM = ete.FLX_EMT_NUM 
+                            AND prs.FLX_EMT_ORD = ete.FLX_EMT_ORD
+                            AND prs.FLX_EMT_TYP = ete.FLX_EMT_TYP
+                            AND prs.FLX_TRT_DTD = ete.FLX_TRT_DTD 
+                            AND prs.PRS_ORD_NUM = ete.PRS_ORD_NUM
+                            AND prs.REM_TYP_AFF = ete.REM_TYP_AFF
+                            AND prs.ORG_CLE_NUM = ete.ORG_CLE_NUM
+            JOIN IR_CET_V cet ON ete.ete_cat_cod = cet.etb_cat_cod
+            WHERE 
+                (cet.etb_cat_rg1 > 1203 AND ete.ete_cat_cod <> 114)
+                OR ete.ete_cat_cod BETWEEN 362 AND 422 
+                AND prs.dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+                AND prs.prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Suppression des tables intermédiaires */ 
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_PRS_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_ETE_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_PHA_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE PRS_without_ETE_PHA
+    ) by oracle;
+    disconnect from oracle;
+quit;
