@@ -118,6 +118,8 @@ proc sql;
                 AND pha.ORG_CLE_NUM IS NULL
                 AND dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
                 AND prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+                AND prs.pfs_exe_num IS NOT NULL 
+                AND prs.pfs_exe_num <> '00000000'
         );
 	disconnect from oracle ; 
 QUIT;
@@ -134,7 +136,8 @@ proc sql;
             prs.exe_soi_dtd AS visit_date, 
             ete.etb_exe_fin AS care_site_source_value,
             CASE
-                WHEN pfs_exe_num = prs_mtt_num THEN 1
+                WHEN prs.pfs_exe_num = '00000000' THEN 0 
+                WHEN prs.pfs_exe_num = prs_mtt_num THEN 1
                 ELSE 0 
             END is_responsible_practitionner,
             prs.pfs_exe_num AS physician_id,
