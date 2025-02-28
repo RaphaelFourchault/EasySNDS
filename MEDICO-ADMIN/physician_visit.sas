@@ -246,23 +246,43 @@ QUIT;
     	CREATE TABLE ORAUSER.ACE_SSR AS 
     	SELECT * from connection to Oracle (
             %do annee = &annee_debut %to &annee_fin;
-                SELECT
-                    cstc.nir_ano_17                 AS ben_nir_psa, 
-                    COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
-                    cstc.exe_soi_dtd                AS visit_date, 
-                    fbstc.eta_num_geo               AS care_site_source_value,
-                    0                               AS is_responsible_practitionner,
-                    NULL                            AS physician_id,
-                    CASE 
-                        WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
-                        ELSE fbstc.exe_spe 
-                    END AS pse_spe_cod,
-                    NULL                            AS pse_act_nat
-                FROM 
-                    sampT_SSR&annee.CSTC cstc
-                    JOIN sampT_SSR&annee.FBSTC fbstc 
-                USING(eta_num, seq_num)
-                %if &annee < &annee_fin %then UNION ALL
+                %if &annee < 2017 %then %do;
+                    SELECT
+                        cstc.nir_ano_17                 AS ben_nir_psa, 
+                        COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                        cstc.exe_soi_dtd                AS visit_date,
+                        fbstc.eta_num                   AS care_site_source_value,
+                        0                               AS is_responsible_practitionner,
+                        NULL                            AS physician_id,
+                        CASE 
+                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                            ELSE fbstc.exe_spe 
+                        END AS pse_spe_cod,
+                        NULL                            AS pse_act_nat
+                    FROM 
+                        sampT_SSR&annee.CSTC cstc
+                        JOIN sampT_SSR&annee.FBSTC fbstc 
+                    USING(eta_num, seq_num)
+                    %if &annee < &annee_fin %then UNION ALL
+                %end;
+                %else %do; 
+                    SELECT
+                        cstc.nir_ano_17                 AS ben_nir_psa, 
+                        COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                        cstc.exe_soi_dtd                AS visit_date,
+                        fbstc.eta_num_geo               AS care_site_source_value,
+                        0                               AS is_responsible_practitionner,
+                        NULL                            AS physician_id,
+                        CASE 
+                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                            ELSE fbstc.exe_spe 
+                        END AS pse_spe_cod,
+                        NULL                            AS pse_act_nat
+                    FROM 
+                        sampT_SSR&annee.CSTC cstc
+                        JOIN sampT_SSR&annee.FBSTC fbstc 
+                    USING(eta_num, seq_num)
+                %end;
             %end;    
             );
     	disconnect from oracle ; 
