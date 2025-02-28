@@ -205,46 +205,36 @@ QUIT;
 
 /* Lignes provenant des ACE en MCO et SSR */
 
+%macro ace_mco();
+    proc sql; 
+        %connectora;
+    	CREATE TABLE ORAUSER.ACE_MCO AS 
+    	SELECT * from connection to Oracle (
+            %do annee = &annee_debut %to &annee_fin;
+                SELECT
+                    cstc.nir_ano_17                 AS ben_nir_psa, 
+                    COALESCE(cstc.ben_rng_gem, 1)   AS ben_rng_gem,   
+                    cstc.exe_soi_dtd                AS visit_date, 
+                    fbstc.eta_num_geo               AS care_site_source_value,
+                    0  *                            AS is_responsible_practitionner,
+                    NULL                            AS physician_id,
+                    CASE 
+                        WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                        ELSE fbstc.exe_spe 
+                    END AS pse_spe_cod,
+                    NULL                            AS pse_act_nat
+                FROM 
+                    sampT_MCO&annee.CSTC cstc
+                    JOIN sampT_MCO&annee.FBSTC fbstc 
+                USING(eta_num, seq_num)
+                %if &annee < &annee_fin %then UNION ALL
+            %end;    
+            );
+    	disconnect from oracle ; 
+    QUIT;
+%mend ace_mco;
 
-proc sql; 
-    %connectora;
-	CREATE TABLE ORAUSER.ACE_MCO AS 
-	SELECT * from connection to Oracle (
-        SELECT
-            prs.ben_nir_psa, 
-            prs.ben_rng_gem,   
-            prs.exe_soi_dtd AS visit_date, 
-            ete.etb_exe_fin AS care_site_source_value,
-            CASE
-                WHEN prs.pfs_exe_num = '00000000' THEN 0 
-                WHEN prs.pfs_exe_num = prs_mtt_num THEN 1
-                ELSE 0 
-            END is_responsible_practitionner,
-            prs.pfs_exe_num AS physician_id,
-            prs.pse_spe_cod,
-            prs.pse_act_nat,
-            
-        FROM 
-            sampER_PRS_F prs 
-            JOIN sampER_ETE_F ete ON
-                            prs.DCT_ORD_NUM = ete.DCT_ORD_NUM
-                            AND prs.FLX_DIS_DTD = ete.FLX_DIS_DTD
-                            AND prs.FLX_EMT_NUM = ete.FLX_EMT_NUM 
-                            AND prs.FLX_EMT_ORD = ete.FLX_EMT_ORD
-                            AND prs.FLX_EMT_TYP = ete.FLX_EMT_TYP
-                            AND prs.FLX_TRT_DTD = ete.FLX_TRT_DTD 
-                            AND prs.PRS_ORD_NUM = ete.PRS_ORD_NUM
-                            AND prs.REM_TYP_AFF = ete.REM_TYP_AFF
-                            AND prs.ORG_CLE_NUM = ete.ORG_CLE_NUM
-            JOIN IR_CET_V cet ON ete.ete_cat_cod = cet.etb_cat_cod
-            WHERE 
-                (cet.etb_cat_rg1 > 1203 AND ete.ete_cat_cod <> 114)
-                OR ete.ete_cat_cod BETWEEN 362 AND 422 
-                AND prs.dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
-                AND prs.prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
-        );
-	disconnect from oracle ; 
-QUIT;
+%ace_mco;
 /* Suppression des tables intermédiaires */ 
 
 proc sql;
