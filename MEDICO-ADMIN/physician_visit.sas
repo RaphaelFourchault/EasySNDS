@@ -205,6 +205,8 @@ QUIT;
 
 /* Lignes provenant des ACE en MCO et SSR */
 
+/* MCO */
+
 %macro ace_mco();
     proc sql; 
         %connectora;
@@ -213,7 +215,7 @@ QUIT;
             %do annee = &annee_debut %to &annee_fin;
                 SELECT
                     cstc.nir_ano_17                 AS ben_nir_psa, 
-                    COALESCE(cstc.rng_nai, '1')   AS ben_rng_gem,   
+                    COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                     cstc.exe_soi_dtd                AS visit_date, 
                     fbstc.eta_num_geo               AS care_site_source_value,
                     0                               AS is_responsible_practitionner,
@@ -235,6 +237,39 @@ QUIT;
 %mend ace_mco;
 
 %ace_mco;
+
+/* SSR */
+
+%macro ace_ssr();
+    proc sql; 
+        %connectora;
+    	CREATE TABLE ORAUSER.ACE_SSR AS 
+    	SELECT * from connection to Oracle (
+            %do annee = &annee_debut %to &annee_fin;
+                SELECT
+                    cstc.nir_ano_17                 AS ben_nir_psa, 
+                    COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                    cstc.exe_soi_dtd                AS visit_date, 
+                    fbstc.eta_num_geo               AS care_site_source_value,
+                    0                               AS is_responsible_practitionner,
+                    NULL                            AS physician_id,
+                    CASE 
+                        WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                        ELSE fbstc.exe_spe 
+                    END AS pse_spe_cod,
+                    NULL                            AS pse_act_nat
+                FROM 
+                    sampT_SSR&annee.CSTC cstc
+                    JOIN sampT_SSR&annee.FBSTC fbstc 
+                USING(eta_num, seq_num)
+                %if &annee < &annee_fin %then UNION ALL
+            %end;    
+            );
+    	disconnect from oracle ; 
+    QUIT;
+%mend ace_ssr;
+
+%ace_ssr;
 /* Suppression des tables intermédiaires */ 
 
 proc sql;
