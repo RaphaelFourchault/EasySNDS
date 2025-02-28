@@ -213,10 +213,10 @@ QUIT;
             %do annee = &annee_debut %to &annee_fin;
                 SELECT
                     cstc.nir_ano_17                 AS ben_nir_psa, 
-                    COALESCE(cstc.ben_rng_gem, 1)   AS ben_rng_gem,   
+                    COALESCE(cstc.rng_nai, '1')   AS ben_rng_gem,   
                     cstc.exe_soi_dtd                AS visit_date, 
                     fbstc.eta_num_geo               AS care_site_source_value,
-                    0  *                            AS is_responsible_practitionner,
+                    0                               AS is_responsible_practitionner,
                     NULL                            AS physician_id,
                     CASE 
                         WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
