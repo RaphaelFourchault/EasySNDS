@@ -49,9 +49,9 @@ proc sql;
             NULL            AS pharmacist_id,
             prs.pfs_pre_num AS prescriptor_id,
             prs.etb_pre_fin AS hospital_source_value,
-            /* Clés additionnelles d'identification d'une visite */
             CAST(SUBSTR(ucd.ucd_ucd_cod,-7) AS VARCHAR2(13)) AS drug_source_value,
             SIGN(prs.prs_act_qte)* ucd.ucd_dlv_nbr AS quantity_source_value,
+            /* Clés additionnelles d'identification d'une visite */
             prs.exe_soi_amd,
             prs.exe_soi_dtf, 
             prs.prs_nat_ref, 
