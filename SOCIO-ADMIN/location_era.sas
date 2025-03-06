@@ -39,7 +39,7 @@ run;
             EXTRACT(YEAR FROM prs.flx_trt_dtd) AS location_year,
             EXTRACT(MONTH FROM prs.flx_trt_dtd) AS location_month,
             CASE
-            /* Corse -*/
+            /* Corse */
                 WHEN ben_res_dpt = '209' 
             	    THEN SUBSTR(ben_res_dpt,1,2)||ben_res_com  
              /*DOM for MSA*/
