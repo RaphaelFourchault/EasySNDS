@@ -178,7 +178,7 @@ proc sql;
 	CREATE TABLE ORAUSER.compute_visit_id AS 
 	SELECT * from connection to Oracle (
 	   	SELECT
-            RAWTOHEX(ben_nir_psa || 
+            RAWTOHEX(STANDARD_HASH(ben_nir_psa || 
                 ben_rng_gem || 
                 prescription_date || 
                 collection_date || 
@@ -189,7 +189,7 @@ proc sql;
                 COALESCE(exe_soi_dtf,collection_date) ||
                 prs_nat_ref ||
                 org_cle_new ||
-                COALESCE(etb_pre_fin, ''), 'SHA512') AS visit_id,
+                COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
             ben_nir_psa,
             ben_rng_gem,
             prescription_date,
