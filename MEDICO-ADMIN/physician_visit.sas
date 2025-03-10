@@ -117,7 +117,7 @@ proc sql;
                             AND prs.FLX_TRT_DTD = pha.FLX_TRT_DTD 
                             AND prs.PRS_ORD_NUM = pha.PRS_ORD_NUM
                             AND prs.REM_TYP_AFF = pha.REM_TYP_AFF
-                            AND prs.ORG_CLE_NUM = pha.ORG_CLE_NUM
+                            AND prs.ORG_CLE_NUM = pha.ORG_CLE_NUM 
             WHERE ete.DCT_ORD_NUM   IS NULL
                 AND ete.FLX_DIS_DTD IS NULL
                 AND ete.FLX_EMT_NUM IS NULL
@@ -200,7 +200,7 @@ proc sql;
                 AND prs.dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
                 AND prs.prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
         );
-	disconnect from oracle ; 
+	disconnect from oracle ;    
 QUIT;
 
 /* Lignes provenant des ACE en MCO et SSR */
@@ -215,6 +215,9 @@ QUIT;
         %do annee = &annee_debut %to &annee_fin;
                 %if &annee < 2016 %then %do;
                     SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
                         cstc.nir_ano_17                 AS ben_nir_psa, 
                         COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                         cstc.exe_soi_dtd                AS visit_date, 
@@ -230,10 +233,14 @@ QUIT;
                         sampT_MCO&annee.CSTC cstc
                         JOIN sampT_MCO&annee.FBSTC fbstc 
                     USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
                     %if &annee < &annee_fin %then UNION ALL
                 %end;
                 %else %do; 
                     SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
                         cstc.nir_ano_17                 AS ben_nir_psa, 
                         COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                         cstc.exe_soi_dtd                AS visit_date, 
@@ -249,6 +256,7 @@ QUIT;
                         sampT_MCO&annee.CSTC cstc
                         JOIN sampT_MCO&annee.FBSTC fbstc 
                     USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
                     %if &annee < &annee_fin %then UNION ALL
                 %end;
             %end;     
@@ -269,6 +277,9 @@ QUIT;
             %do annee = &annee_debut %to &annee_fin;
                 %if &annee < 2017 %then %do;
                     SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
                         cstc.nir_ano_17                 AS ben_nir_psa, 
                         COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                         cstc.exe_soi_dtd                AS visit_date,
@@ -282,12 +293,16 @@ QUIT;
                         NULL                            AS pse_act_nat
                     FROM 
                         sampT_SSR&annee.CSTC cstc
-                        JOIN sampT_SSR&annee.FBSTC fbstc 
+                        JOIN sampT_SSR&annee.FBSTC fbstc
                     USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
                     %if &annee < &annee_fin %then UNION ALL
                 %end;
                 %else %do; 
                     SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
                         cstc.nir_ano_17                 AS ben_nir_psa, 
                         COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                         cstc.exe_soi_dtd                AS visit_date,
@@ -301,8 +316,9 @@ QUIT;
                         NULL                            AS pse_act_nat
                     FROM 
                         sampT_SSR&annee.CSTC cstc
-                        JOIN sampT_SSR&annee.FBSTC fbstc 
+                        JOIN sampT_SSR&annee.FBSTC fbstc
                     USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
                 %end;
             %end;    
             );
@@ -312,7 +328,91 @@ QUIT;
 
 %ace_ssr;
 
+/* On procède à l'union des tables DCIR avec un visit_id */ 
 
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.all_ace AS 
+	SELECT * from connection to Oracle (
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(eta_num || seq_num || annee, 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            pse_spe_cod,
+            pse_act_nat 
+        FROM ace_mco 
+        UNION ALL
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(eta_num || seq_num || annee, 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            pse_spe_cod,
+            pse_act_nat 
+        FROM ace_ssr            
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* On procède à l'union des tables PMSI */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.all_dcir AS 
+	SELECT * from connection to Oracle (
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(ben_nir_psa || 
+                ben_rng_gem || 
+                visit_date || 
+                COALESCE(physician_id, '') || 
+                COALESCE(pfs_pre_num, '') || 
+                COALESCE(care_site_source_value, '') || 
+                exe_soi_amd || 
+                COALESCE(exe_soi_dtf,visit_date) ||
+                prs_nat_ref ||
+                org_cle_new ||
+                COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            pse_spe_cod,
+            pse_act_nat 
+        FROM PRS_without_ETE_PHA 
+        UNION ALL
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(ben_nir_psa || 
+                ben_rng_gem || 
+                visit_date || 
+                COALESCE(physician_id, '') || 
+                COALESCE(pfs_pre_num, '') || 
+                COALESCE(care_site_source_value, '') || 
+                exe_soi_amd || 
+                COALESCE(exe_soi_dtf,visit_date) ||
+                prs_nat_ref ||
+                org_cle_new ||
+                COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            pse_spe_cod,
+            pse_act_nat 
+        FROM PRS_ETE_without_hospital            
+        );
+	disconnect from oracle ; 
+QUIT;
 /* Suppression des tables intermédiaires */ 
 
 proc sql;
@@ -344,6 +444,7 @@ quit;
 %delete_PMSI_data(SSR, CSTC);
 %delete_PMSI_data(SSR, FBSTC);
 
+
 proc sql;
     %connectora
     execute (
@@ -372,6 +473,22 @@ proc sql;
     %connectora
     execute (
         DROP TABLE ACE_SSR
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE all_dcir
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE all_ace
     ) by oracle;
     disconnect from oracle;
 quit;
