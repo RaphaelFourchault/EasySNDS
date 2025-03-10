@@ -328,7 +328,7 @@ QUIT;
 
 %ace_ssr;
 
-/* On procède à l'union des tables DCIR avec un visit_id */ 
+/* On procède à l'union des tables PMSI avec un visit_id */ 
 
 proc sql; 
     %connectora;
@@ -361,7 +361,7 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* On procède à l'union des tables PMSI */ 
+/* On procède à l'union des tables DCIR */ 
 
 proc sql; 
     %connectora;
@@ -380,13 +380,13 @@ proc sql;
                 org_cle_new ||
                 COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
             ben_nir_psa, 
-            ben_rng_gem,   
+            CAST(ben_rng_gem AS VARCHAR(1)) AS ben_rng_gem,   
             visit_date, 
             care_site_source_value,
             is_responsible_practitionner,
             physician_id,
-            pse_spe_cod,
-            pse_act_nat 
+            CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
+            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat 
         FROM PRS_without_ETE_PHA 
         UNION ALL
         SELECT 
@@ -402,17 +402,31 @@ proc sql;
                 org_cle_new ||
                 COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
             ben_nir_psa, 
-            ben_rng_gem,   
+            CAST(ben_rng_gem AS VARCHAR(1)) AS ben_rng_gem,   
             visit_date, 
             care_site_source_value,
             is_responsible_practitionner,
             physician_id,
-            pse_spe_cod,
-            pse_act_nat 
+            CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
+            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat 
         FROM PRS_ETE_without_hospital            
         );
 	disconnect from oracle ; 
 QUIT;
+
+/* Union DCIR et ACE */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.all_visit AS 
+	SELECT * from connection to Oracle (
+        SELECT * FROM all_dcir
+        UNION ALL
+        SELECT * FROM all_ace           
+        );
+	disconnect from oracle ; 
+QUIT;
+
 /* Suppression des tables intermédiaires */ 
 
 proc sql;
@@ -492,3 +506,4 @@ proc sql;
     ) by oracle;
     disconnect from oracle;
 quit;
+
