@@ -1,0 +1,543 @@
+%let DEBUT = 20160101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
+%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
+
+/* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
+%LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en parametre de la requete. Si 0 La date de fin de soins sera celle du dernier  mois dispo*/
+%LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apres Date de Fin de Soins  Modification du Parametre non necessaire si si BORNE=0 */
+
+/* Années pour le traitement  des tables PMSI */
+%let annee_debut = %substr(&DEBUT, 3, 2);
+%let annee_fin = %substr(&FIN, 3, 2);
+
+/* Si on fonctionne à partir d'un échantillon, on doit s'assurer que la bibliothèque sample est bien déclarée */
+
+%let chemin_sample = %sysget(HOME)/sasdata/sasdata1/sample;
+LIBNAME sample "&chemin_sample";
+
+%macro load_PMSI_data(produit,table);
+    %do annee = &annee_debut %to &annee_fin;
+        data orauser.sampT_&produit.&annee.&table;
+            set sample.T_&produit.&annee.&table;
+        run;
+    %end;    
+%mend load_PMSI_data;
+
+%macro delete_PMSI_data(produit,table);
+    %do annee = &annee_debut %to &annee_fin;
+        proc sql;
+            %connectora
+            execute (
+                DROP TABLE sampT_&produit.&annee.&table
+            ) by oracle;
+            disconnect from oracle;
+        quit;
+    %end;    
+%mend load_PMSI_data;
+/* Les échantillons sont stockés dans des tables SAS */
+/* La généralisation en vue impose de stocker dans ORAUSER le temps de la création pour la réplicabilité (il faut requêter des tables ORACLE)*/ 
+
+/* Ici, on a besoin des table ER_PRS_F, ER_ETE_F ET ER_PHA_F  du DCIR on les copie donc dans ORAUSER */ 
+
+data orauser.sampER_PRS_F;
+    set sample.ER_PRS_F;
+run;
+
+data orauser.sampER_ETE_F;
+    set sample.ER_ETE_F;
+run;
+
+data orauser.sampER_PHA_F;
+    set sample.ER_PHA_F;
+run;
+
+/* On charge également les tables PMSI pour les années d'étude */ 
+%load_PMSI_data(MCO, CSTC);
+%load_PMSI_data(MCO, FBSTC);
+%load_PMSI_data(SSR, CSTC);
+%load_PMSI_data(SSR, FBSTC);
+
+/* On a également besoin des tables ACE du MCO et du SSR */ 
+
+/* On doit d'abord effectuer les jointures entr ER_PRS_F et la tables affineés, en sélectionnant les champs utiles. */
+
+/* Lignes issues de ER_PRS_F sans ER_ETE_F ni ER_PHA_F */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.PRS_without_ETE_PHA AS 
+	SELECT * from connection to Oracle (
+        SELECT
+            prs.ben_nir_psa, 
+            prs.ben_rng_gem,   
+            prs.exe_soi_dtd AS visit_date, 
+            NULL            AS care_site_source_value,
+            CASE
+                WHEN pfs_exe_num = prs_mtt_num THEN 1
+                ELSE 0 
+            END is_responsible_practitionner,
+            prs.pfs_exe_num AS physician_id,
+            prs.pse_spe_cod,
+            prs.pse_act_nat,
+            /* Clés additionnelles d'identification d'une visite */
+            prs.pfs_exe_num,
+            prs.pfs_pre_num,
+            prs.exe_soi_amd,
+            prs.exe_soi_dtf, 
+            prs.prs_nat_ref, 
+            prs.org_cle_new,
+            prs.etb_pre_fin,
+            /* On conserve les clés de jointure du DCIR */
+            prs.DCT_ORD_NUM,
+            prs.FLX_DIS_DTD,
+            prs.FLX_EMT_NUM, 
+            prs.FLX_EMT_ORD,
+            prs.FLX_EMT_TYP,
+            prs.FLX_TRT_DTD, 
+            prs.PRS_ORD_NUM,
+            prs.REM_TYP_AFF,
+            prs.ORG_CLE_NUM
+        FROM 
+            sampER_PRS_F prs 
+            LEFT JOIN sampER_ETE_F ete ON
+                            prs.DCT_ORD_NUM = ete.DCT_ORD_NUM
+                            AND prs.FLX_DIS_DTD = ete.FLX_DIS_DTD
+                            AND prs.FLX_EMT_NUM = ete.FLX_EMT_NUM 
+                            AND prs.FLX_EMT_ORD = ete.FLX_EMT_ORD
+                            AND prs.FLX_EMT_TYP = ete.FLX_EMT_TYP
+                            AND prs.FLX_TRT_DTD = ete.FLX_TRT_DTD 
+                            AND prs.PRS_ORD_NUM = ete.PRS_ORD_NUM
+                            AND prs.REM_TYP_AFF = ete.REM_TYP_AFF
+                            AND prs.ORG_CLE_NUM = ete.ORG_CLE_NUM
+            LEFT JOIN sampER_PHA_F pha ON
+                            prs.DCT_ORD_NUM = pha.DCT_ORD_NUM
+                            AND prs.FLX_DIS_DTD = pha.FLX_DIS_DTD
+                            AND prs.FLX_EMT_NUM = pha.FLX_EMT_NUM 
+                            AND prs.FLX_EMT_ORD = pha.FLX_EMT_ORD
+                            AND prs.FLX_EMT_TYP = pha.FLX_EMT_TYP
+                            AND prs.FLX_TRT_DTD = pha.FLX_TRT_DTD 
+                            AND prs.PRS_ORD_NUM = pha.PRS_ORD_NUM
+                            AND prs.REM_TYP_AFF = pha.REM_TYP_AFF
+                            AND prs.ORG_CLE_NUM = pha.ORG_CLE_NUM 
+            WHERE ete.DCT_ORD_NUM   IS NULL
+                AND ete.FLX_DIS_DTD IS NULL
+                AND ete.FLX_EMT_NUM IS NULL
+                AND ete.FLX_EMT_ORD IS NULL
+                AND ete.FLX_EMT_TYP IS NULL
+                AND ete.FLX_TRT_DTD IS NULL
+                AND ete.PRS_ORD_NUM IS NULL
+                AND ete.REM_TYP_AFF IS NULL
+                AND ete.ORG_CLE_NUM IS NULL
+                AND pha.DCT_ORD_NUM IS NULL
+                AND pha.FLX_DIS_DTD IS NULL
+                AND pha.FLX_EMT_NUM IS NULL
+                AND pha.FLX_EMT_ORD IS NULL
+                AND pha.FLX_EMT_TYP IS NULL
+                AND pha.FLX_TRT_DTD IS NULL
+                AND pha.PRS_ORD_NUM IS NULL
+                AND pha.REM_TYP_AFF IS NULL
+                AND pha.ORG_CLE_NUM IS NULL
+                AND dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+                AND prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+                AND prs.pfs_exe_num IS NOT NULL 
+                AND prs.pfs_exe_num <> '00000000'
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hôpital */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.PRS_ETE_without_hospital AS 
+	SELECT * from connection to Oracle (
+        SELECT
+            prs.ben_nir_psa, 
+            prs.ben_rng_gem,   
+            prs.exe_soi_dtd AS visit_date, 
+            ete.etb_exe_fin AS care_site_source_value,
+            CASE
+                WHEN prs.pfs_exe_num = '00000000' THEN 0 
+                WHEN prs.pfs_exe_num = prs_mtt_num THEN 1
+                ELSE 0 
+            END is_responsible_practitionner,
+            prs.pfs_exe_num AS physician_id,
+            prs.pse_spe_cod,
+            prs.pse_act_nat,
+            /* Clés additionnelles d'identification d'une visite */
+            prs.pfs_exe_num,
+            prs.pfs_pre_num,
+            prs.exe_soi_amd,
+            prs.exe_soi_dtf, 
+            prs.prs_nat_ref, 
+            prs.org_cle_new,
+            prs.etb_pre_fin,
+            /* On conserve les clés de jointure du DCIR */
+            prs.DCT_ORD_NUM,
+            prs.FLX_DIS_DTD,
+            prs.FLX_EMT_NUM, 
+            prs.FLX_EMT_ORD,
+            prs.FLX_EMT_TYP,
+            prs.FLX_TRT_DTD, 
+            prs.PRS_ORD_NUM,
+            prs.REM_TYP_AFF,
+            prs.ORG_CLE_NUM
+        FROM 
+            sampER_PRS_F prs 
+            JOIN sampER_ETE_F ete ON
+                            prs.DCT_ORD_NUM = ete.DCT_ORD_NUM
+                            AND prs.FLX_DIS_DTD = ete.FLX_DIS_DTD
+                            AND prs.FLX_EMT_NUM = ete.FLX_EMT_NUM 
+                            AND prs.FLX_EMT_ORD = ete.FLX_EMT_ORD
+                            AND prs.FLX_EMT_TYP = ete.FLX_EMT_TYP
+                            AND prs.FLX_TRT_DTD = ete.FLX_TRT_DTD 
+                            AND prs.PRS_ORD_NUM = ete.PRS_ORD_NUM
+                            AND prs.REM_TYP_AFF = ete.REM_TYP_AFF
+                            AND prs.ORG_CLE_NUM = ete.ORG_CLE_NUM
+            JOIN IR_CET_V cet ON ete.ete_cat_cod = cet.etb_cat_cod
+            WHERE 
+                (cet.etb_cat_rg1 > 1203 AND ete.ete_cat_cod <> 114)
+                OR ete.ete_cat_cod BETWEEN 362 AND 422 
+                AND prs.dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+                AND prs.prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
+        );
+	disconnect from oracle ;    
+QUIT;
+
+/* Lignes provenant des ACE en MCO et SSR */
+
+/* MCO */
+
+%macro ace_mco();
+    proc sql; 
+        %connectora;
+    	CREATE TABLE ORAUSER.ACE_MCO AS 
+    	SELECT * from connection to Oracle (
+        %do annee = &annee_debut %to &annee_fin;
+                %if &annee < 2016 %then %do;
+                    SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
+                        cstc.nir_ano_17                 AS ben_nir_psa, 
+                        COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                        cstc.exe_soi_dtd                AS visit_date, 
+                        eta_num                         AS care_site_source_value,
+                        0                               AS is_responsible_practitionner,
+                        NULL                            AS physician_id,
+                        CASE 
+                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                            ELSE fbstc.exe_spe 
+                        END AS pse_spe_cod,
+                        NULL                            AS pse_act_nat
+                    FROM 
+                        sampT_MCO&annee.CSTC cstc
+                        JOIN sampT_MCO&annee.FBSTC fbstc 
+                    USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
+                    %if &annee < &annee_fin %then UNION ALL
+                %end;
+                %else %do; 
+                    SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
+                        cstc.nir_ano_17                 AS ben_nir_psa, 
+                        COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                        cstc.exe_soi_dtd                AS visit_date, 
+                        fbstc.eta_num_geo               AS care_site_source_value,
+                        0                               AS is_responsible_practitionner,
+                        NULL                            AS physician_id,
+                        CASE 
+                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                            ELSE fbstc.exe_spe 
+                        END AS pse_spe_cod,
+                        NULL                            AS pse_act_nat
+                    FROM 
+                        sampT_MCO&annee.CSTC cstc
+                        JOIN sampT_MCO&annee.FBSTC fbstc 
+                    USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
+                    %if &annee < &annee_fin %then UNION ALL
+                %end;
+            %end;     
+            );
+    	disconnect from oracle ; 
+    QUIT;
+%mend ace_mco;
+
+%ace_mco;
+
+/* SSR */
+
+%macro ace_ssr();
+    proc sql; 
+        %connectora;
+    	CREATE TABLE ORAUSER.ACE_SSR AS 
+    	SELECT * from connection to Oracle (
+            %do annee = &annee_debut %to &annee_fin;
+                %if &annee < 2017 %then %do;
+                    SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
+                        cstc.nir_ano_17                 AS ben_nir_psa, 
+                        COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                        cstc.exe_soi_dtd                AS visit_date,
+                        eta_num                         AS care_site_source_value,
+                        0                               AS is_responsible_practitionner,
+                        NULL                            AS physician_id,
+                        CASE 
+                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                            ELSE fbstc.exe_spe 
+                        END AS pse_spe_cod,
+                        NULL                            AS pse_act_nat
+                    FROM 
+                        sampT_SSR&annee.CSTC cstc
+                        JOIN sampT_SSR&annee.FBSTC fbstc
+                    USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
+                    %if &annee < &annee_fin %then UNION ALL
+                %end;
+                %else %do; 
+                    SELECT
+                        eta_num                         AS eta_num,
+                        seq_num                         AS seq_num,
+                        &annee                          AS annee,
+                        cstc.nir_ano_17                 AS ben_nir_psa, 
+                        COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
+                        cstc.exe_soi_dtd                AS visit_date,
+                        fbstc.eta_num_geo               AS care_site_source_value,
+                        0                               AS is_responsible_practitionner,
+                        NULL                            AS physician_id,
+                        CASE 
+                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
+                            ELSE fbstc.exe_spe 
+                        END AS pse_spe_cod,
+                        NULL                            AS pse_act_nat
+                    FROM 
+                        sampT_SSR&annee.CSTC cstc
+                        JOIN sampT_SSR&annee.FBSTC fbstc
+                    USING(eta_num, seq_num)
+                    WHERE fbstc.exe_spe IS NOT NULL
+                %end;
+            %end;    
+            );
+    	disconnect from oracle ; 
+    QUIT;
+%mend ace_ssr;
+
+%ace_ssr;
+
+/* On procède à l'union des tables PMSI avec un visit_id */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.all_ace AS 
+	SELECT * from connection to Oracle (
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(eta_num || seq_num || annee, 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            pse_spe_cod,
+            pse_act_nat 
+        FROM ace_mco 
+        UNION ALL
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(eta_num || seq_num || annee, 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            pse_spe_cod,
+            pse_act_nat 
+        FROM ace_ssr            
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* On procède à l'union des tables DCIR */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.all_dcir AS 
+	SELECT * from connection to Oracle (
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(ben_nir_psa || 
+                ben_rng_gem || 
+                visit_date || 
+                COALESCE(physician_id, '') || 
+                COALESCE(pfs_pre_num, '') || 
+                COALESCE(care_site_source_value, '') || 
+                exe_soi_amd || 
+                COALESCE(exe_soi_dtf,visit_date) ||
+                prs_nat_ref ||
+                org_cle_new ||
+                COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            CAST(ben_rng_gem AS VARCHAR(1)) AS ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
+            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat 
+        FROM PRS_without_ETE_PHA 
+        UNION ALL
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(ben_nir_psa || 
+                ben_rng_gem || 
+                visit_date || 
+                COALESCE(physician_id, '') || 
+                COALESCE(pfs_pre_num, '') || 
+                COALESCE(care_site_source_value, '') || 
+                exe_soi_amd || 
+                COALESCE(exe_soi_dtf,visit_date) ||
+                prs_nat_ref ||
+                org_cle_new ||
+                COALESCE(etb_pre_fin, ''), 'SHA512')) AS visit_id,
+            ben_nir_psa, 
+            CAST(ben_rng_gem AS VARCHAR(1)) AS ben_rng_gem,   
+            visit_date, 
+            care_site_source_value,
+            is_responsible_practitionner,
+            physician_id,
+            CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
+            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat 
+        FROM PRS_ETE_without_hospital            
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Union DCIR et ACE */ 
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.all_visits AS 
+	SELECT * from connection to Oracle (
+        SELECT * FROM all_dcir
+        UNION ALL
+        SELECT * FROM all_ace           
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Table finale physician_visit */ 
+/* On va maintenant joindre avec CARE_SITE pour récupérer care_site_id, calculer le visit_id avec ce nouveau care_site_id et créer la variable physician_specialty */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.physician_visit AS 
+	SELECT * from connection to Oracle (
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(av.visit_id || 
+                COALESCE(cs.care_site_id,'') , 'SHA512')) AS visit_id,
+            av.ben_nir_psa, 
+            av.ben_rng_gem,   
+            av.visit_date, 
+            COALESCE(cs.care_site_id, av.care_site_source_value) AS care_site_id, /* on garde le care_site_source_value si besoin */
+            av.is_responsible_practitionner,
+            av.physician_id,
+            CASE 
+                WHEN av.pse_act_nat IN ('0', '99') THEN av.pse_spe_cod
+                WHEN av.pse_spe_cod IN ('0', '99') THEN av.pse_act_nat
+            END physician_specialty
+        FROM all_visits av  
+        LEFT JOIN care_site cs ON av.care_site_source_value = cs.care_site_registration_number
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Suppression des tables intermédiaires */ 
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_PRS_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_ETE_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE sampER_PHA_F
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+%delete_PMSI_data(MCO, CSTC);
+%delete_PMSI_data(MCO, FBSTC);
+%delete_PMSI_data(SSR, CSTC);
+%delete_PMSI_data(SSR, FBSTC);
+
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE PRS_without_ETE_PHA
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE PRS_ETE_without_hospital
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE ACE_MCO
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE ACE_SSR
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE all_dcir
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE all_ace
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE all_visits
+    ) by oracle;
+    disconnect from oracle;
+quit;
+

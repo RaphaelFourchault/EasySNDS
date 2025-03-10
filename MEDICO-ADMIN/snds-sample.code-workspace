@@ -1,0 +1,15 @@
+{
+	"folders": [
+		{
+			"name": "snds-sample",
+			"path": "../../snds-sample"
+		},
+		{
+			"path": ".."
+		},
+		{
+			"path": "../../../LOCAL/chealth"
+		}
+	],
+	"settings": {}
+}
