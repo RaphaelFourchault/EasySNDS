@@ -418,11 +418,37 @@ QUIT;
 
 proc sql; 
     %connectora;
-	CREATE TABLE ORAUSER.all_visit AS 
+	CREATE TABLE ORAUSER.all_visits AS 
 	SELECT * from connection to Oracle (
         SELECT * FROM all_dcir
         UNION ALL
         SELECT * FROM all_ace           
+        );
+	disconnect from oracle ; 
+QUIT;
+
+/* Table finale physician_visit */ 
+/* On va maintenant joindre avec CARE_SITE pour récupérer care_site_id, calculer le visit_id avec ce nouveau care_site_id et créer la variable physician_specialty */
+
+proc sql; 
+    %connectora;
+	CREATE TABLE ORAUSER.physician_visit AS 
+	SELECT * from connection to Oracle (
+        SELECT 
+            RAWTOHEX(STANDARD_HASH(av.visit_id || 
+                COALESCE(cs.care_site_id,'') , 'SHA512')) AS visit_id,
+            av.ben_nir_psa, 
+            av.ben_rng_gem,   
+            av.visit_date, 
+            COALESCE(cs.care_site_id, av.care_site_source_value) AS care_site_id, /* on garde le care_site_source_value si besoin */
+            av.is_responsible_practitionner,
+            av.physician_id,
+            CASE 
+                WHEN av.pse_act_nat IN ('0', '99') THEN av.pse_spe_cod
+                WHEN av.pse_spe_cod IN ('0', '99') THEN av.pse_act_nat
+            END physician_specialty
+        FROM all_visits av  
+        LEFT JOIN care_site cs ON av.care_site_source_value = cs.care_site_registration_number
         );
 	disconnect from oracle ; 
 QUIT;
@@ -503,6 +529,14 @@ proc sql;
     %connectora
     execute (
         DROP TABLE all_ace
+    ) by oracle;
+    disconnect from oracle;
+quit;
+
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE all_visits
     ) by oracle;
     disconnect from oracle;
 quit;
