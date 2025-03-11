@@ -4,7 +4,7 @@
 
 - Accès portail CNAM
 - Lecture attentive du Wiki 
-- Étudier le schéma de dépendance 
+- Étudier le [schéma de dépendance](https://gitlab.com/snds_leda_isns/common-data-model-snds/ETL_SAS/-/wikis/Sommaire) 
 
 ## Tables fondamentales
 
