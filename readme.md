@@ -10,6 +10,8 @@ Ce travail est en cours de réalisation. Les scripts, le schéma relationnel et 
 Des erreurs ou des angles morts peuvent être présents. N’hésitez pas à les signaler via une **issue**.  
 Actuellement, les scripts fonctionnent uniquement sur une extraction du SNDS générée par **snds-sample**. Le passage à l’échelle nécessitera des développements supplémentaires.  
 
+Le script `main.sas` n'est pour le moment pas développé, les tables doivent donc être générées une à une selon la procédure décrite ci-dessous. 
+
 ## 💬 Retours et suggestions  
 
 Nous sommes preneurs de vos retours sur :  
