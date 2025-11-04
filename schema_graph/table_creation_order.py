@@ -2,64 +2,86 @@ import pandas as pd
 import networkx as nx
 import matplotlib.pyplot as plt
 
-# Étape 1 : Charger les dépendances depuis le fichier CSV
+# === Étape 1 : Charger les dépendances depuis le fichier CSV ===
 df = pd.read_csv('schema_graph/dependencies.csv')
 
-# Filtrer les lignes où les dépendances ne sont pas NaN
+# Supprimer les lignes sans dépendance
 df = df.dropna(subset=['depends_on'])
 
-# Étape 2 : Créer un graphe orienté
+# === Étape 2 : Créer un graphe orienté ===
 G = nx.DiGraph()
-
-# Ajouter les arêtes du graphe
 for _, row in df.iterrows():
-    G.add_edge(row['depends_on'], row['table'])
+    G.add_edge(row['depends_on'].strip(), row['table'].strip())
 
-# Étape 3 : Vérifier si le graphe contient des cycles
+# === Étape 3 : Vérifier les cycles ===
 if not nx.is_directed_acyclic_graph(G):
-    raise ValueError("Le graphe des dépendances contient un cycle. Les dépendances circulaires ne sont pas autorisées.")
+    raise ValueError("❌ Le graphe des dépendances contient un cycle. Vérifiez le CSV.")
 
-# Étape 4 : Appliquer un tri topologique pour obtenir l'ordre de création
-ordered_tables = list(nx.topological_sort(G))
-
-# Étape 5 : Calculer les niveaux (les "waves") pour chaque table
+# === Étape 4 : Calcul des niveaux hiérarchiques ===
 levels = {}
-for node in ordered_tables:
-    predecessors = list(G.predecessors(node))
-    if not predecessors:
-        levels[node] = 0  # Pas de prédécesseur, niveau 0
+for node in nx.topological_sort(G):
+    preds = list(G.predecessors(node))
+    if not preds:
+        levels[node] = 0
     else:
-        levels[node] = max([levels[p] for p in predecessors]) + 1  # Niveau du prédécesseur max + 1
+        levels[node] = max(levels[p] for p in preds) + 1
 
-# Groupement des tables par niveau
-level_dict = {}
-for table, level in levels.items():
-    level_dict.setdefault(level, []).append(table)
+# Ajustement : recentrer les nœuds qui ont à la fois des prédécesseurs et des successeurs
+for node in G.nodes():
+    preds = list(G.predecessors(node))
+    succs = list(G.successors(node))
+    if preds and succs:
+        pred_level = max(levels[p] for p in preds)
+        succ_level = min(levels[s] for s in succs) if succs else pred_level + 1
+        levels[node] = (pred_level + succ_level) / 2
 
-# Affichage des niveaux dans la console
-for level, tables in sorted(level_dict.items()):
-    print(f"Tables pouvant être créées au niveau {level} : {tables}")
+# === Étape 5 : Affichage de l'ordre et des niveaux ===
+print("\n=== Ordre topologique de création ===")
+print(list(nx.topological_sort(G)))
 
-# Étape 6 : Visualiser le graphe avec des niveaux horizontaux (gauche à droite)
-plt.figure(figsize=(12, 15))
+print("\n=== Tables par niveau hiérarchique ===")
+for level in sorted(set(levels.values())):
+    tables = [t for t, lvl in levels.items() if lvl == level]
+    print(f"Niveau {level:.1f} : {tables}")
 
-# Tracer le graphe avec un layout hiérarchique inversé (gauche à droite)
+# === Étape 6 : Visualisation du graphe (gauche → droite) ===
+plt.figure(figsize=(14, 12))
+
+x_spacing = 2.5
+y_spacing = 2.5
 pos = {}
-x_spacing = 1  # Espacement horizontal entre les niveaux
-y_spacing = 3  # Espacement vertical entre les nœuds d'un même niveau
 
-# Positionner les tables selon leurs niveaux
-for level, tables in sorted(level_dict.items()):
-    y_offset = -len(tables) * y_spacing / 2  # Centrer les tables d'un même niveau
-    for i, table in enumerate(tables):
-        pos[table] = (level * x_spacing, i * y_spacing + y_offset)  # Tables à gauche -> droite (level sur axe x)
+# Calcul des positions uniques
+unique_levels = sorted(set(levels.values()))
+for level in unique_levels:
+    same_level_nodes = [n for n, lvl in levels.items() if lvl == level]
+    y_offset = -len(same_level_nodes) * y_spacing / 2
+    for i, node in enumerate(same_level_nodes):
+        pos[node] = (level * x_spacing, i * y_spacing + y_offset)
 
-# Dessiner le graphe avec des flèches courbes
-nx.draw(G, pos, with_labels=True, node_size=3000, node_color="skyblue", font_size=10, font_weight='bold', arrows=True)
+# Vérification : aucune table ne doit apparaître deux fois
+duplicates = [n for n, count in pd.Series(list(pos.keys())).value_counts().items() if count > 1]
+if duplicates:
+    print(f"⚠️ Attention : doublons détectés dans le positionnement {duplicates}")
+else:
+    print("\n✅ Chaque table est positionnée une seule fois dans le graphe.")
 
-# Sauvegarder le graphe sous forme d'image JPEG
-plt.title("Graphe des dépendances des tables avec flèches courbes (gauche à droite)")
-plt.savefig("schema_graph/graphe_création_tables.jpeg", format="jpeg")
+# === Étape 7 : Dessin et export ===
+nx.draw(
+    G, pos,
+    with_labels=True,
+    node_size=3200,
+    node_color="skyblue",
+    font_size=9,
+    font_weight='bold',
+    arrows=True,
+    arrowstyle='-|>',
+    arrowsize=15
+)
 
-# Fermeture de la figure pour éviter d'afficher dans certains environnements
+plt.title("Graphe des dépendances des tables (gauche → droite)")
+plt.tight_layout()
+plt.savefig("schema_graph/graphe_création_tables.jpeg", format="jpeg", dpi=300)
 plt.close()
+
+print("\n📁 Graphe enregistré sous : schema_graph/graphe_creation_tables.jpeg")

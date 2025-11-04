@@ -1,24 +1,27 @@
-%let DEBUT = 20160101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
+%let DEBUT = 2020101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
 %let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
 
 /* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
 %LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en parametre de la requete. Si 0 La date de fin de soins sera celle du dernier  mois dispo*/
 %LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apres Date de Fin de Soins  Modification du Parametre non necessaire si si BORNE=0 */
 
-/* Étape 1 */ 
+/* Etape 1 */ 
 /* Récupérer les mois et années des localisations */ 
 /* Créer les clés de jointure */ 
 
-/* Étape 2 */ 
-/* Récupérer l'identifiant de localisation correspondant à la date et au code de la CNAM */ 
+/* Etape 2 */ 
+/* Récupérer l'identifiant de localisation correspondant à 
+la date et au code de la CNAM */ 
 
-/* Si on fonctionne à partir d'un échantillon, on doit s'assurer que la bibliothèque sample est bien déclarée */
+/* Si on fonctionne à  partir d'un échantillon, on doit s'assurer que la 
+bibliothèque sample est bien déclarée */
 
 %let chemin_sample = %sysget(HOME)/sasdata/sasdata1/sample;
 LIBNAME sample "&chemin_sample";
 
 /* Les échantillons sont stockés dans des tables SAS */
-/* La généralisation en vue impose de stocker dans ORAUSER le temps de la création pour la réplicabilité (il faut requêter des tables ORACLE)*/ 
+/* La généralisation en vue impose de stocker dans ORAUSER le temps de la 
+création pour la réplicabilité (il faut reqêter des tables ORACLE)*/ 
 
 /* Ici, on a besoin des table ER_PRS_F, ER_PHA_F, ER_UCD_F du DCIR on les copie donc dans ORAUSER */ 
 
@@ -34,8 +37,10 @@ data orauser.sampER_UCD_F;
     set sample.ER_UCD_F;
 run;
 
-/* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables affineés, en sélectionnant les champs utiles. */
-/* Jointure ER_UCD_F Rappel : on voulait garder les clés de jointure, et il faut récupérer les identifiants d'une visite */ 
+/* On doit d'abord effectuer les jointures entr ER_PRS_F et les deux tables 
+affineées, en sélectionnant les champs utiles. */
+/* Jointure ER_UCD_F Rappel : on voulait garder les clés de jointure, 
+et il faut récupérer les identifiants d'une visite */ 
 
 proc sql; 
     %connectora;
@@ -80,8 +85,8 @@ proc sql;
                             REM_TYP_AFF,
                             ORG_CLE_NUM
                             )
-        WHERE prs.etb_pre_fin IS NOT NULL /* On veut connaître l'établissement */ 
-           AND ucd.ucd_ucd_cod IS NOT NULL /* Un médicament doit être renseigné */ 
+        WHERE prs.etb_pre_fin IS NOT NULL /* On veut connaÃ®tre l'Ã©tablissement */ 
+           AND ucd.ucd_ucd_cod IS NOT NULL /* Un mÃ©dicament doit Ãªtre renseignÃ© */ 
         );
 	disconnect from oracle ; 
 QUIT;
@@ -149,7 +154,8 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* Puis il faut faire les jointures nécessaires avec les tables PERSON_IDENTIFIERS, CARE_SITE ET DRUG, à ce stade on garde toujours les clés de jointure du DCIR */
+/* Puis il faut faire les jointures nécessaires avec les tables PERSON_IDENTIFIERS, 
+CARE_SITE ET DRUG. A ce stade on garde toujours les clés de jointure du DCIR */
 
 proc sql; 
     %connectora;
@@ -169,7 +175,7 @@ proc sql;
 QUIT;
 
 /* Enfin, on prend en compte les régularisations dans les tables. Clés de groupage : ben_nir_psa, ben_rng_gem, etb_exe_fin, etb_pre_fin, exe_soi_dtd, exe_soi_amd, exe_soi_dtf, prs_nat_ref, pfs_pre_num , org_cle_new 
-Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantité par médicament, il faut grouper en olus sur le code CIP13 */
+Cet ensemble de clés définit une visite dans la table ER_PRS_F. Pour calculer les quantités par médicament, il faut grouper en olus sur le code CIP13 */
 
 /* On calcule d'abord un id pour la visite */ 
 
@@ -304,3 +310,98 @@ proc sql;
     ) by oracle;
     disconnect from oracle;
 quit;
+
+
+data drug_consumption; set orauser.drug_consumption;run;
+
+
+proc sql noprint;
+    select name into :var_list separated by ' '
+    from dictionary.columns
+    where libname='WORK' and memname='PROVIDER_LOCATION_DATES';
+quit;
+
+%put &var_list;
+
+%let var_list = PFS_PFS_NUM PRACTICE_ID STA_PFS_NUM SEX BIRTH_YEAR SPECIALTY OVERBILLING 
+ACTIVITY_TYPE DTE_ANN_TRT DTE_MOI_FIN PRACTICE_END pract_start_date activity_start_date 
+zip_code LOCATION_ID ADDRESS CITY DEPARTMENT_CODE COUNTY_CODE VALIDITY_START_DATE 
+VALIDITY_END_DATE ordre   
+  practice_id_str;
+
+%macro rename_provider(prefix=);
+    data provider_location_&prefix.;
+        set provider_location_dates(
+            rename=(
+                %local i var;
+                %let i=1;
+                %do %while(%scan(&var_list,&i) ne );
+                    %let var=%scan(&var_list,&i);
+                    &var = &prefix._&var
+                    %let i=%eval(&i+1);
+                %end;
+            )
+        );
+    run;
+%mend;
+
+%rename_provider(prefix=pharm);
+
+%rename_provider(prefix=presc);
+
+proc sql;
+    create table drug_consumption_pharm as
+    select a.*, b.*
+    from drug_consumption a
+    left join provider_location_pharm b
+        on a.pharmacist_id = b.pharm_PFS_PFS_NUM
+       and a.collection_date between b.pharm_VALIDITY_START_DATE and b.pharm_VALIDITY_END_DATE;
+quit;
+
+
+proc sql;
+    create table drug_consumption_final as
+    select a.*, b.*
+    from drug_consumption_pharm a
+    left join provider_location_presc b
+        on a.prescriptor_id = b.presc_PFS_PFS_NUM
+       and a.prescription_date between b.presc_VALIDITY_START_DATE and b.presc_VALIDITY_END_DATE;
+quit;
+
+
+    
+    /* Formatage au format YYYY-MM-DD (identique à Python) */
+    validity_start_date_formaph = put(year(datepart(pharm_validity_start_date)), 4.) || '-' ||
+                                   put(month(datepart(pharm_validity_start_date)), z2.) || '-' ||
+                                   put(day(datepart(pharm_validity_start_date)), z2.);
+    
+    validity_end_date_formaph = put(year(datepart(pharm_validity_end_date)), 4.) || '-' ||
+                                 put(month(datepart(pharm_validity_end_date)), z2.) || '-' ||
+                                 put(day(datepart(pharm_validity_end_date)), z2.);
+    
+    /* Concaténation des trois éléments (identique à Python) */
+    practice_id_str_ph = strip(physician_id) || 
+                         strip(validity_start_date_formaph) || 
+                         strip(validity_end_date_formaph);
+    
+    /* Calcul du hachage SHA-256 */
+    practice_id_ph = lowcase(put(sha256(practice_id_str_ph), $hex64.));
+
+
+	validity_start_date_formapr = put(year(datepart(presc_validity_start_date)), 4.) || '-' ||
+                                   put(month(datepart(presc_validity_start_date)), z2.) || '-' ||
+                                   put(day(datepart(presc_validity_start_date)), z2.);
+    
+    validity_end_date_formapr = put(year(datepart(presc_validity_end_date)), 4.) || '-' ||
+                                 put(month(datepart(presc_validity_end_date)), z2.) || '-' ||
+                                 put(day(datepart(presc_validity_end_date)), z2.);
+    
+    /* Concaténation des trois éléments (identique à Python) */
+    practice_id_str_pr = strip(physician_id) || 
+                         strip(validity_start_date_formapr) || 
+                         strip(validity_end_date_formapr);
+    
+    /* Calcul du hachage SHA-256 */
+    practice_id_pr = lowcase(put(sha256(practice_id_str_pr), $hex64.));
+	run;
+

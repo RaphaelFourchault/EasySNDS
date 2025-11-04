@@ -1,15 +1,15 @@
 %let DEBUT = 20160101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
 %let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
 
-/* Paramètres pour la macro magic_loop - NE PAS MODIFIER */ 
+/* ParamÃ¨tres pour la macro magic_loop - NE PAS MODIFIER */ 
 %LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en parametre de la requete. Si 0 La date de fin de soins sera celle du dernier  mois dispo*/
 %LET NBFLUX = 0; /* Indique le Nombre de mois de Flux prix en compte apres Date de Fin de Soins  Modification du Parametre non necessaire si si BORNE=0 */
 
-/* Années pour le traitement  des tables PMSI */
+/* AnnÃ©es pour le traitement  des tables PMSI */
 %let annee_debut = %substr(&DEBUT, 3, 2);
 %let annee_fin = %substr(&FIN, 3, 2);
 
-/* Si on fonctionne à partir d'un échantillon, on doit s'assurer que la bibliothèque sample est bien déclarée */
+/* Si on fonctionne Ã  partir d'un Ã©chantillon, on doit s'assurer que la bibliothÃ¨que sample est bien dÃ©clarÃ©e */
 
 %let chemin_sample = %sysget(HOME)/sasdata/sasdata1/sample;
 LIBNAME sample "&chemin_sample";
@@ -33,8 +33,8 @@ LIBNAME sample "&chemin_sample";
         quit;
     %end;    
 %mend load_PMSI_data;
-/* Les échantillons sont stockés dans des tables SAS */
-/* La généralisation en vue impose de stocker dans ORAUSER le temps de la création pour la réplicabilité (il faut requêter des tables ORACLE)*/ 
+/* Les Ã©chantillons sont stockÃ©s dans des tables SAS */
+/* La gÃ©nÃ©ralisation en vue impose de stocker dans ORAUSER le temps de la crÃ©ation pour la rÃ©plicabilitÃ© (il faut requÃªter des tables ORACLE)*/ 
 
 /* Ici, on a besoin des table ER_PRS_F, ER_ETE_F ET ER_PHA_F  du DCIR on les copie donc dans ORAUSER */ 
 
@@ -50,15 +50,15 @@ data orauser.sampER_PHA_F;
     set sample.ER_PHA_F;
 run;
 
-/* On charge également les tables PMSI pour les années d'étude */ 
+/* On charge Ã©galement les tables PMSI pour les annÃ©es d'Ã©tude */ 
 %load_PMSI_data(MCO, CSTC);
 %load_PMSI_data(MCO, FBSTC);
 %load_PMSI_data(SSR, CSTC);
 %load_PMSI_data(SSR, FBSTC);
 
-/* On a également besoin des tables ACE du MCO et du SSR */ 
+/* On a Ã©galement besoin des tables ACE du MCO et du SSR */ 
 
-/* On doit d'abord effectuer les jointures entr ER_PRS_F et la tables affineés, en sélectionnant les champs utiles. */
+/* On doit d'abord effectuer les jointures entr ER_PRS_F et la tables affineÃ©s, en sÃ©lectionnant les champs utiles. */
 
 /* Lignes issues de ER_PRS_F sans ER_ETE_F ni ER_PHA_F */
 
@@ -78,7 +78,7 @@ proc sql;
             prs.pfs_exe_num AS physician_id,
             prs.pse_spe_cod,
             prs.pse_act_nat,
-            /* Clés additionnelles d'identification d'une visite */
+            /* ClÃ©s additionnelles d'identification d'une visite */
             prs.pfs_exe_num,
             prs.pfs_pre_num,
             prs.exe_soi_amd,
@@ -86,7 +86,7 @@ proc sql;
             prs.prs_nat_ref, 
             prs.org_cle_new,
             prs.etb_pre_fin,
-            /* On conserve les clés de jointure du DCIR */
+            /* On conserve les clÃ©s de jointure du DCIR */
             prs.DCT_ORD_NUM,
             prs.FLX_DIS_DTD,
             prs.FLX_EMT_NUM, 
@@ -144,7 +144,7 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hôpital */
+/* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hÃ´pital */
 
 proc sql; 
     %connectora;
@@ -163,7 +163,7 @@ proc sql;
             prs.pfs_exe_num AS physician_id,
             prs.pse_spe_cod,
             prs.pse_act_nat,
-            /* Clés additionnelles d'identification d'une visite */
+            /* ClÃ©s additionnelles d'identification d'une visite */
             prs.pfs_exe_num,
             prs.pfs_pre_num,
             prs.exe_soi_amd,
@@ -171,7 +171,7 @@ proc sql;
             prs.prs_nat_ref, 
             prs.org_cle_new,
             prs.etb_pre_fin,
-            /* On conserve les clés de jointure du DCIR */
+            /* On conserve les clÃ©s de jointure du DCIR */
             prs.DCT_ORD_NUM,
             prs.FLX_DIS_DTD,
             prs.FLX_EMT_NUM, 
@@ -328,7 +328,7 @@ QUIT;
 
 %ace_ssr;
 
-/* On procède à l'union des tables PMSI avec un visit_id */ 
+/* On procÃ¨de Ã  l'union des tables PMSI avec un visit_id */ 
 
 proc sql; 
     %connectora;
@@ -361,7 +361,7 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* On procède à l'union des tables DCIR */ 
+/* On procÃ¨de Ã  l'union des tables DCIR */ 
 
 proc sql; 
     %connectora;
@@ -428,7 +428,7 @@ proc sql;
 QUIT;
 
 /* Table finale physician_visit */ 
-/* On va maintenant joindre avec CARE_SITE pour récupérer care_site_id, calculer le visit_id avec ce nouveau care_site_id et créer la variable physician_specialty */
+/* On va maintenant joindre avec CARE_SITE pour rÃ©cupÃ©rer care_site_id, calculer le visit_id avec ce nouveau care_site_id et crÃ©er la variable physician_specialty */
 
 proc sql; 
     %connectora;
@@ -453,7 +453,7 @@ proc sql;
 	disconnect from oracle ; 
 QUIT;
 
-/* Suppression des tables intermédiaires */ 
+/* Suppression des tables intermÃ©diaires */ 
 
 proc sql;
     %connectora
@@ -540,4 +540,35 @@ proc sql;
     ) by oracle;
     disconnect from oracle;
 quit;
+
+data physician_visit; set orauser.physician_visit;
+run;
+
+proc sql; create table physician_visitok as select
+* from physician_visit a left join provider_location_dates b
+on a.physician_id = b.pfs_pfs_num and a.visit_date
+between b.validity_start_date and b.validity_end_date;
+quit;
+
+data physician_visitok; set physician_visitok;
+    validity_start_date_str = put(datepart(validity_start_date), yymmddd10.);
+    validity_end_date_str = put(datepart(validity_end_date), yymmddd10.);
+    
+    /* Formatage au format YYYY-MM-DD (identique à Python) */
+    validity_start_date_formatted = put(year(datepart(validity_start_date)), 4.) || '-' ||
+                                   put(month(datepart(validity_start_date)), z2.) || '-' ||
+                                   put(day(datepart(validity_start_date)), z2.);
+    
+    validity_end_date_formatted = put(year(datepart(validity_end_date)), 4.) || '-' ||
+                                 put(month(datepart(validity_end_date)), z2.) || '-' ||
+                                 put(day(datepart(validity_end_date)), z2.);
+    
+    /* Concaténation des trois éléments (identique à Python) */
+    practice_id_str = strip(physician_id) || 
+                         strip(validity_start_date_formatted) || 
+                         strip(validity_end_date_formatted);
+    
+    /* Calcul du hachage SHA-256 */
+    practice_id = lowcase(put(sha256(practice_id_str), $hex64.));
+	run;
 
