@@ -550,9 +550,10 @@ on a.physician_id = b.pfs_pfs_num and a.visit_date
 between b.validity_start_date and b.validity_end_date;
 quit;
 
-data physician_visitok; set physician_visitok;
-    validity_start_date_str = put(datepart(validity_start_date), yymmddd10.);
-    validity_end_date_str = put(datepart(validity_end_date), yymmddd10.);
+/* on enregistre dans orauser la table physician_visit définitive avec le hash permettant la jointure avec provider après mise au format 
+des variables de date pour la création d'un hash identique*/
+
+data orauser.physician_visit; set physician_visitok;
     
     /* Formatage au format YYYY-MM-DD (identique à Python) */
     validity_start_date_formatted = put(year(datepart(validity_start_date)), 4.) || '-' ||
