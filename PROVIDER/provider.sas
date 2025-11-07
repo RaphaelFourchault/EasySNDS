@@ -222,7 +222,7 @@ data provider_location_dates; set provider_location_dates;
     practice_id = lowcase(put(sha256(practice_id_str), $hex64.));
 	run;
 
-/*on stocke cette table finale dans orauser si on ne veut pas du format dans l'étape qui suit, sinon on ne lance que l'étape qui suit*/
+/*on stocke cette table finale dans orauser si on ne veut pas du format dans l'étape qui suit, sinon on ne lance que la proc sql qui suit*/
     
 data orauser.provider ; set provider_location_dates; run;
 

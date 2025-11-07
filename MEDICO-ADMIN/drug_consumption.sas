@@ -323,6 +323,9 @@ quit;
 
 %put &var_list;
 
+/*on génère la liste des variables de la table provider afin de la dupliquer et lui donner deux préfixes différents : pharm et presc, afin de pouvoir
+distinguer pharmaricen et médecin prescripteur dans la table drug_consumption*/
+
 %let var_list = PFS_PFS_NUM PRACTICE_ID STA_PFS_NUM SEX BIRTH_YEAR SPECIALTY OVERBILLING 
 ACTIVITY_TYPE DTE_ANN_TRT DTE_MOI_FIN PRACTICE_END pract_start_date activity_start_date 
 zip_code LOCATION_ID ADDRESS CITY DEPARTMENT_CODE COUNTY_CODE VALIDITY_START_DATE 
@@ -349,6 +352,7 @@ VALIDITY_END_DATE ordre
 
 %rename_provider(prefix=presc);
 
+/* première fusion pour intégrer l'information liée au pharmacien*/
 proc sql;
     create table drug_consumption_pharm as
     select a.*, b.*
@@ -358,7 +362,7 @@ proc sql;
        and a.collection_date between b.pharm_VALIDITY_START_DATE and b.pharm_VALIDITY_END_DATE;
 quit;
 
-
+/* deuxième fusion pour intégrer l'information liée au prescripteur*/
 proc sql;
     create table drug_consumption_final as
     select a.*, b.*
@@ -370,7 +374,9 @@ quit;
 
 
     
-    /* Formatage au format YYYY-MM-DD (identique à Python) */
+    /* Formatage au format YYYY-MM-DD (identique à location.txt généré dans Python pour obtenir des hash identiques) */
+
+    data orauser.drug_consumption; set drug_consumption_final; 
     validity_start_date_formaph = put(year(datepart(pharm_validity_start_date)), 4.) || '-' ||
                                    put(month(datepart(pharm_validity_start_date)), z2.) || '-' ||
                                    put(day(datepart(pharm_validity_start_date)), z2.);
