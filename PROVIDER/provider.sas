@@ -55,20 +55,6 @@ proc freq data=work.specialty_all;
     format specialty specialty_fmt.;
 run;
 
-data work.specialty_fmt_oracle;
-    set work.specialty_fmt;
-    rename start = specialty_code;
-run;
-
-data orauser.specialty_fmt;
-    set work.specialty_fmt_oracle;
-run;
-proc delete data=orauser.specialty_fmt;run;
-data orauser.specialty_fmt; set specialty_fmt_oracle;run;
-
-proc format cntlin=orauser.specialty_fmt;
-run;
-
 
 
 
@@ -215,9 +201,8 @@ proc sql;
     order by a.pfs_pfs_num, a.ordre;
 quit;
 
+/* on ajoute les dates au format string similaire au format trouvé dans le fichier location.txt afin d'obtenir le même hash*/
 data provider_location_dates; set provider_location_dates;
-    validity_start_date_str = put(datepart(validity_start_date), yymmddd10.);
-    validity_end_date_str = put(datepart(validity_end_date), yymmddd10.);
     
     /* Formatage au format YYYY-MM-DD (identique à Python) */
     validity_start_date_formatted = put(year(datepart(validity_start_date)), 4.) || '-' ||
@@ -237,16 +222,12 @@ data provider_location_dates; set provider_location_dates;
     practice_id = lowcase(put(sha256(practice_id_str), $hex64.));
 	run;
 
-
-data work.specialty_fmt;
-    set orauser.specialty_fmt;
-run;
-
-proc format cntlin=work.specialty_fmt;
-run;
+/*on stocke cette table finale dans orauser si on ne veut pas du format dans l'étape qui suit, sinon on ne lance que l'étape qui suit*/
+    
+data orauser.provider ; set provider_location_dates; run;
 
 proc sql;
-    create table work.provider_location_dates_fmt as
+    create table orauser.provider as
     select *,
            put(input(specialty, 8.), specialty_fmt.) as specialty_label
     from provider_location_dates;
