@@ -541,19 +541,17 @@ proc sql;
     disconnect from oracle;
 quit;
 
-data physician_visit; set orauser.physician_visit;
-run;
 
-proc sql; create table physician_visitok as select
-* from physician_visit a left join provider_location_dates b
+
+proc sql; create table orauser.physician_visitok as select
+* from orauser.physician_visit a left join orauser.provider b
 on a.physician_id = b.pfs_pfs_num and a.visit_date
 between b.validity_start_date and b.validity_end_date;
 quit;
 
-/* on enregistre dans orauser la table physician_visit définitive avec le hash permettant la jointure avec provider après mise au format 
-des variables de date pour la création d'un hash identique*/
-
-data orauser.physician_visit; set physician_visitok;
+data orauser.physician_visit; set orauser.physician_visitok;
+    validity_start_date_str = put(datepart(validity_start_date), yymmddd10.);
+    validity_end_date_str = put(datepart(validity_end_date), yymmddd10.);
     
     /* Formatage au format YYYY-MM-DD (identique à Python) */
     validity_start_date_formatted = put(year(datepart(validity_start_date)), 4.) || '-' ||
@@ -573,3 +571,10 @@ data orauser.physician_visit; set physician_visitok;
     practice_id = lowcase(put(sha256(practice_id_str), $hex64.));
 	run;
 
+proc sql;
+    %connectora
+    execute (
+        DROP TABLE physician_visitok
+    ) by oracle;
+    disconnect from oracle;
+quit;
