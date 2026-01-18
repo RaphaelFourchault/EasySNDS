@@ -1,4 +1,4 @@
-%let DEBUT = 20200101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
+%let DEBUT = 20230101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
 %let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
 
 /* ParamÃ¨tres pour la macro magic_loop - NE PAS MODIFIER */ 
@@ -8,60 +8,75 @@
 /* AnnÃ©es pour le traitement  des tables PMSI */
 %let annee_debut = %substr(&DEBUT, 3, 2);
 %let annee_fin = %substr(&FIN, 3, 2);
-
-/* Si on fonctionne Ã  partir d'un Ã©chantillon, on doit s'assurer que la bibliothÃ¨que sample est bien dÃ©clarÃ©e */
-
-%let chemin_sample = %sysget(HOME)/sasdata/sasdata1/sample;
-LIBNAME sample "&chemin_sample";
-
-%macro load_PMSI_data(produit,table);
-    %do annee = &annee_debut %to &annee_fin;
-        data orauser.sampT_&produit.&annee.&table;
-            set sample.T_&produit.&annee.&table;
-        run;
-    %end;    
-%mend load_PMSI_data;
-
-
 %macro pmsi_mco;
     proc sql;
         create table orauser.PMSI_MCO as
         %do annee = &annee_debut %to &annee_fin;
 
             select
-                B.eta_num                        as eta_num,
-                B.rsa_num                        as rsa_num,
+                cats(B.eta_num, B.rsa_num)       as hospitalisation_id,
                 U.eta_num_geo                    as eta_num_geo,
-				E.sta_eta						 as sta_eta,
+				E.sta_eta						 as ownership,
 				E.soc_rai						 as soc_rai,
-                &annee                           as annee,
                 C.nir_ano_17                     as ben_nir_psa,
                 coalesce(C.rng_nai,'1')          as ben_rng_gem,
                 C.exe_soi_dtd                    as hospitalisation_start_date,
                 C.exe_soi_dtf                    as hospitalisation_end_date,
-                %if &annee < 2016 %then %do;
-                    B.eta_num                    as care_site_source_value,
-                %end;
-                %else %do;
-                    B.eta_num_geo                as care_site_source_value,
-                %end;
                 "MCO"                            as hospitalisation_source_value,
-                B.sej_typ                        as hospitalisation_type,
-                B.ent_mod                        as admitting_source_value,
-                B.dgn_pal                        as main_diagnostic
+                CASE
+     WHEN C.exe_soi_dtf = C.exe_soi_dtd
+     THEN '1'
+     ELSE '2'
+END 											 AS hospitalisation_type,
 
-            from orauser.sampT_MCO&annee.B as B
-            left join orauser.sampT_MCO&annee.C as C
+               CASE
+    /* AVANT 01/03/2022 */
+    WHEN C.exe_soi_dtd < '01MAR2022'd
+         AND B.ent_prv = '5'
+    THEN 'U1'
+
+    /* ENTRE 01/03/2022 ET 28/02/2023 */
+    WHEN C.exe_soi_dtd >= '01MAR2022'd
+         AND C.exe_soi_dtd <= '28FEB2023'd
+         AND B.ent_prv = '5'
+    THEN 'U1'
+
+    WHEN C.exe_soi_dtd >= '01MAR2022'd
+         AND C.exe_soi_dtd <= '28FEB2023'd
+         AND B.ent_prv = 'U'
+    THEN 'U2'
+
+    /* A PARTIR DU 01/03/2023 */
+    WHEN C.exe_soi_dtd >= '01MAR2023'd
+         AND B.stc_urg = '5'
+    THEN 'U1'
+
+    WHEN C.exe_soi_dtd >= '01MAR2023'd
+         AND B.stc_urg = 'U'
+    THEN 'U2'
+
+    WHEN C.exe_soi_dtd >= '01MAR2023'd
+         AND B.stc_urg = 'V'
+    THEN 'U3'
+
+    ELSE B.ent_prv
+END												 AS admitting_source_value,
+
+                B.dgn_pal                        as main_diagnostic, 
+				B.DGN_REL						 as other_diagnostic
+
+            from oravue.T_MCO&annee.B as B
+            left join oravue.T_MCO&annee.C as C
                    on B.eta_num = C.eta_num
                   and B.rsa_num = C.rsa_num
             left join (
                 select eta_num, rsa_num, eta_num_geo
-                from orauser.sampT_MCO&annee.UM
+                from oravue.T_MCO&annee.UM
                 where rum_ord_num = 1
             ) as U
                    on B.eta_num = U.eta_num
                   and B.rsa_num = U.rsa_num
-			left join orauser.sampT_MCO&annee.E as E
+			left join oravue.T_MCO&annee.E as E
 				   on B.eta_num = E.eta_num
 
 			WHERE 
@@ -100,8 +115,8 @@ AND (b.ENT_MOD<>'0' AND b.SOR_MOD<>'0')
 AND b.TYP_GEN_RSA = '0' 
 and (c.NIR_RET = '0' and c.NAI_RET = '0' and c.SEX_RET = '0' and c.SEJ_RET = '0' and c.FHO_RET = '0' and c.PMS_RET = '0' and c.DAT_RET = '0' and
 c.COH_SEX_RET= '0' and c.COH_NAI_RET = '0' )
-
-
+and b.eta_num = "330781204"
+order by   B.eta_num ,                B.rsa_num
             %if &annee < &annee_fin %then union corr all;
         %end;
         ;
@@ -109,19 +124,30 @@ c.COH_SEX_RET= '0' and c.COH_NAI_RET = '0' )
 %mend pmsi_mco;
 
 
+proc delete data=orauser.pmsi_mco;run;
+%pmsi_mco;
 
+
+proc delete data=orauser.PMSI_MCO_joined;run;
 proc sql;
     create table orauser.PMSI_MCO_joined as
     select 
-        a.*,
-        b.care_site_registration_number,
-        b.validity_start_date,
-        b.validity_end_date,
-        b.care_site_name, 
-        b.care_site_id
+        a.hospitalisation_id,
+		a.ownership,
+        a.ben_nir_psa,
+        a.ben_rng_gem,
+        a.hospitalisation_start_date,
+        a.hospitalisation_end_date,
+        a.hospitalisation_source_value,
+        a.hospitalisation_type,
+		a.admitting_source_value,
+		a.main_diagnostic,
+		a.other_diagnostic,
+        b.care_site_id,
+		b.location_id
     from orauser.pmsi_mco a
     left join orauser.care_site b
-        on coalesce(a.eta_num_geo, a.eta_num) = b.care_site_registration_number
+        on a.eta_num_geo = b.care_site_registration_number
        and a.hospitalisation_start_date >= b.validity_start_date
        and a.hospitalisation_end_date   <= b.validity_end_date
     ;
@@ -129,60 +155,6 @@ quit;
 
 
 
-data pmsi_mco_joined;
-    set orauser.pmsi_mco_joined;
-    
-    /* Conversion des dates SAS (format num 8 datetime20) vers le format YYYY-MM-DD */
-    /* Les dates SAS datetime20 sont stockées comme nombre de secondes depuis 1960-01-01 */
-    /* On les convertit d'abord en dates puis au format ISO */
-    
-    validity_start_date_str = put(datepart(validity_start_date), yymmddd10.);
-    validity_end_date_str = put(datepart(validity_end_date), yymmddd10.);
-    
-    /* Formatage au format YYYY-MM-DD (identique à Python) */
-    validity_start_date_formatted = put(year(datepart(validity_start_date)), 4.) || '-' ||
-                                   put(month(datepart(validity_start_date)), z2.) || '-' ||
-                                   put(day(datepart(validity_start_date)), z2.);
-    
-    validity_end_date_formatted = put(year(datepart(validity_end_date)), 4.) || '-' ||
-                                 put(month(datepart(validity_end_date)), z2.) || '-' ||
-                                 put(day(datepart(validity_end_date)), z2.);
-    
-    /* Concaténation des trois éléments (identique à Python) */
-    care_site_id_string = strip(care_site_registration_number) || 
-                         strip(validity_start_date_formatted) || 
-                         strip(validity_end_date_formatted);
-    
-    /* Calcul du hachage SHA-256 */
-    care_site_id2 = lowcase(put(sha256(care_site_id_string), $hex64.));
-    
-    /* Optionnel : affichage pour vérification */
-    put "Original string: " care_site_id_string;
-    put "SHA-256 hash: " care_site_id2;
-run;
-
-proc sql;
-    create table PMSI_MCO_joined_test as
-    select 
-        a.* ,
-        b.care_site_registration_number,
-        b.validity_start_date,
-        b.validity_end_date,
-        b.care_site_name, 
-		b.care_site_id, 
-		a.care_site_id2,
-		b.location_id
-    from pmsi_mco_joined a
-    left join orauser.care_site b
-        on a.care_site_id2 = b.care_site_id
-    ;
-quit;
-
-
-
-%load_PMSI_data(SSR, B);
-%load_PMSI_data(SSR, C);
-%load_PMSI_data(SSR, S);
 
 %macro pmsi_ssr;
 
@@ -191,140 +163,299 @@ quit;
         %do annee = &annee_debut %to &annee_fin;
 
             select
-                B.eta_num                        as eta_num,
-                B.rha_num                        as rha_num,
-				B.rhs_num                        as rhs_num,
-                &annee                           as annee,
+                
+                cats(B.eta_num, B.rha_num)       as hospitalisation_id,
+				b.eta_num_geo					 as eta_num_geo,
+				e.sta_eta 						 as ownership,
+				B.rhs_num                        as sequence_num,
                 C.nir_ano_17                     as ben_nir_psa,
                 C.exe_soi_dtd                    as hospitalisation_start_date,
                 C.exe_soi_dtf                    as hospitalisation_end_date,
-                %if &annee < 2016 %then %do;
-                    B.eta_num                    as care_site_source_value,
-                %end;
-                %else %do;
-                    B.eta_num_geo                as care_site_source_value,
-                %end;
                 "SSR"                            as hospitalisation_source_value,
                 S.act_typ                        as hospitalisation_type,
                 S.ent_mod                        as admitting_source_value,
-                B.mor_prp                        as main_diagnostic
+                B.mor_prp                        as main_diagnostic,
+				B.etl_aff                        as other_diagnostic
 
-            from orauser.sampT_SSR&annee.B as B
-            join orauser.sampT_SSR&annee.C as C
+            from oravue.T_SSR&annee.B as B
+            left join oravue.T_SSR&annee.C as C
             on B.eta_num = C.eta_num
                and B.rha_num = C.rha_num
-			join orauser.sampT_SSR&annee.S as S
+			left join oravue.T_SSR&annee.S as S
 			on B.eta_num = S.eta_num
                and B.rha_num = S.rha_num 
-
-            %if &annee < &annee_fin %then union corr all
+			left join oravue.T_ssr&annee.E as E
+				   on B.eta_num = E.eta_num
+			where b.grg_gme NOT LIKE '90%' and b.TYP_GEN_RHA in ('0', '4')
+			and substr(b.MOI_ANN,5,2) = "&annee"
+			and b.eta_num ="750712184"
+order by b.eta_num, b.rha_num, b.rhs_num
+            %if &annee < &annee_fin %then union corr all;
         %end;
         ;
     quit;
 
 %mend pmsi_ssr;
 
+proc delete data=orauser.PMSI_SSR;run;
 %pmsi_ssr;
 
 
-
-%load_PMSI_data(HAD, B);
-%load_PMSI_data(HAD, C);
-%load_PMSI_data(HAD, S);
-
-%macro pmsi_had;
-
-    proc sql;
-        create table orauser.PMSI_HAD as
-        %do annee = &annee_debut %to &annee_fin;
-
-            select
-                B.eta_num_epmsi                  as eta_num,
-                B.rhad_num                       as rhad_num,
-				B.seq_num                        as seq_num,
-				B.sseq_num                       as sseq_num,
-                &annee                           as annee,
-                C.nir_ano_17                     as ben_nir_psa,
-				coalesce(C.rng_nai,'1')          as ben_rng_gem,
-                C.exe_soi_dtd                    as hospitalisation_start_date,
-                C.exe_soi_dtf                    as hospitalisation_end_date,
-                %if &annee < 2016 %then %do;
-                    B.eta_num_epmsi                    as care_site_source_value,
-                %end;
-                %else %do;
-                    B.eta_num_geo                as care_site_source_value,
-                %end;
-                "HAD"                            as hospitalisation_source_value,
-                B.pec_pal                        as hospitalisation_type,
-                S.ent_mod                        as admitting_source_value,
-                B.dgn_pal                        as main_diagnostic
-
-            from orauser.sampT_HAD&annee.B as B
-            join orauser.sampT_HAD&annee.C as C
-            on B.eta_num_epmsi = C.eta_num_epmsi
-               and B.rhad_num = C.rhad_num
-			join orauser.sampT_HAD&annee.S as S
-			on B.eta_num_epmsi = S.eta_num_epmsi
-               and B.rhad_num = S.rhad_num 
-
-            %if &annee < &annee_fin %then union corr all
-        %end;
-        ;
-    quit;
-
-%mend pmsi_had;
-
+proc delete data=orauser.PMSI_ssr_joined;run;
 proc sql;
-   drop table orauser.PMSI_HAD;
+    create table orauser.PMSI_ssr_joined as
+    select 
+        a.hospitalisation_id,
+		a.sequence_num,
+		a.ownership,
+        a.ben_nir_psa,
+        a.hospitalisation_start_date,
+        a.hospitalisation_end_date,
+        a.hospitalisation_source_value,
+        a.hospitalisation_type,
+		a.admitting_source_value,
+		a.main_diagnostic,
+		a.other_diagnostic,
+        b.care_site_id
+    from orauser.pmsi_ssr a
+    left join orauser.care_site b
+        on a.eta_num_geo = b.care_site_registration_number
+       and a.hospitalisation_start_date >= b.validity_start_date
+       and a.hospitalisation_end_date   <= b.validity_end_date
+    ;
 quit;
 
+
+proc delete data=orauser.PMSI_HAD;run;
+%macro pmsi_had;
+proc sql; %connectora;
+    create table orauser.PMSI_HAD as
+    %do annee = &annee_debut %to &annee_fin;
+
+        select distinct
+            
+            cats(B.eta_num_epmsi, B.rhad_num)       as hospitalisation_id,
+			b.eta_num_geo 				 as eta_num_geo,
+			e.sta_eta 					 as ownership,
+            B.seq_num                    as sequence_num,
+            C.nir_ano_17                 as ben_nir_psa,
+            coalesce(C.rng_nai,'1')      as ben_rng_gem,
+            C.exe_soi_dtd                as hospitalisation_start_date,
+            C.exe_soi_dtf                as hospitalisation_end_date,
+
+            "HAD"                        as hospitalisation_source_value,
+            B.pec_pal                    as hospitalisation_type,
+            S.ent_mod                    as admitting_source_value,
+            B.dgn_pal                    as main_diagnostic,
+            dmpp.other_diagnostic        as other_diagnostic
+
+        from oravue.T_HAD&annee.B as B
+
+        join oravue.T_HAD&annee.C as C
+          on B.eta_num_epmsi = C.eta_num_epmsi
+         and B.rhad_num       = C.rhad_num
+
+        join oravue.T_HAD&annee.S as S
+          on B.eta_num_epmsi = S.eta_num_epmsi
+         and B.rhad_num       = S.rhad_num
+
+		 join oravue.T_HAD&annee.E as e
+          on B.eta_num_epmsi = e.eta_num
+
+        /* ==== DMPP agrégé CÔTÉ ORACLE ==== */
+    left join (
+    select * from connection to oracle (
+        select
+            eta_num_epmsi,
+            rhad_num,
+            seq_num,
+            LISTAGG(dgn_ass_mpp, ' | ')
+                WITHIN GROUP (ORDER BY dgn_ass_mpp) as other_diagnostic
+        from (
+            select
+                eta_num_epmsi,
+                rhad_num,
+                seq_num,
+                dgn_ass_mpp,
+                row_number() over (
+                    partition by eta_num_epmsi, rhad_num, seq_num
+                    order by dgn_ass_mpp
+                ) as rn
+            from (
+                select distinct
+                    eta_num_epmsi,
+                    rhad_num,
+                    seq_num,
+                    dgn_ass_mpp
+                from T_HAD&annee.DMPP
+            ) x
+        ) y
+        where rn <= 20
+        group by
+            eta_num_epmsi,
+            rhad_num,
+            seq_num
+    )
+) as dmpp
+on  B.eta_num_epmsi = dmpp.eta_num_epmsi
+and B.rhad_num       = dmpp.rhad_num
+and B.seq_num        = dmpp.seq_num
+        join oravue.T_HAD&annee.GRP as grp
+          on B.eta_num_epmsi = grp.eta_num_epmsi
+         and B.rhad_num       = grp.rhad_num
+         and B.seq_num        = grp.seq_num
+
+        where grp.ght_num <> '99' and
+		ben_nir_psa="BA8hrAkKbKhVvp_Yy"
+
+        %if &annee < &annee_fin %then %do;
+            union corr all
+        %end;
+
+    %end;
+    ;
+quit;
+
+%mend pmsi_had;
 %pmsi_had;
 
 
 
+proc delete data=orauser.PMSI_had_joined;run;
+proc sql;
+    create table orauser.PMSI_had_joined as
+    select 
+        a.hospitalisation_id,
+		a.sequence_num,
+		a.ownership,
+        a.ben_nir_psa,
+        a.hospitalisation_start_date,
+        a.hospitalisation_end_date,
+        a.hospitalisation_source_value,
+        a.hospitalisation_type,
+		a.admitting_source_value,
+		a.main_diagnostic,
+		a.other_diagnostic,
+        b.care_site_id
+    from orauser.pmsi_had a
+    left join orauser.care_site b
+        on a.eta_num_geo = b.care_site_registration_number
+       and a.hospitalisation_start_date >= b.validity_start_date
+       and a.hospitalisation_end_date   <= b.validity_end_date
+    ;
+quit;
 
-%load_PMSI_data(RIP, RSA);
-%load_PMSI_data(RIP, C);
-%load_PMSI_data(RIP, S);
 
 %macro pmsi_rip;
+proc sql;%connectora;
+    create table orauser.PMSI_RIP as
+    %do annee = &annee_debut %to &annee_fin;
 
-    proc sql;
-        create table orauser.PMSI_RIP as
-        %do annee = &annee_debut %to &annee_fin;
+        select distinct
+			
+            cats(R.eta_num_epmsi, R.rip_num)       as hospitalisation_id,
+            R.seq_seq_num                as sequence_num,
+			r.eta_num_two 				 as eta_num_geo,
+			e.sta_eta 					 as ownership,
+			e.soc_Rai,
+            C.nir_ano_17                 as ben_nir_psa,
+            C.exe_soi_dtd                as hospitalisation_start_date,
+            C.exe_soi_dtf                as hospitalisation_end_date,
 
-            select
-                R.eta_num_epmsi                  as eta_num,
-                R.rip_num                        as rip_num,
-                &annee                           as annee,
-                C.nir_ano_17                     as ben_nir_psa,
-                C.exe_soi_dtd                    as hospitalisation_start_date,
-                C.exe_soi_dtf                    as hospitalisation_end_date,
-                %if &annee < 2016 %then %do;
-                    R.eta_num_epmsi                    as care_site_source_value,
-                %end;
-                %else %do;
-                    R.eta_num_epmsi                as care_site_source_value,
-                %end;
-                "PSY"                            as hospitalisation_source_value,
-                R.for_act                        as hospitalisation_type,
-                S.ent_mod                        as admitting_source_value,
-                R.dgn_pal                        as main_diagnostic
+            "PSY"                        as hospitalisation_source_value,
+            R.for_act                    as hospitalisation_type,
+            S.ent_mod                    as admitting_source_value,
 
-            from orauser.sampT_RIP&annee.RSA as R
-            join orauser.sampT_RIP&annee.C as C
-            on R.eta_num_epmsi = C.eta_num_epmsi
-               and R.rip_num = C.rip_num
-			join orauser.sampT_RIP&annee.S as S
-			on R.eta_num_epmsi = R.eta_num_epmsi
-               and R.rip_num = S.rip_num 
+            R.dgn_pal                    as main_diagnostic,
+            dmpp.other_diagnostic        as other_diagnostic
 
-            %if &annee < &annee_fin %then union corr all
+        from oravue.T_RIP&annee.RSA as R
+
+        left join oravue.T_RIP&annee.C as C
+               on R.eta_num_epmsi = C.eta_num_epmsi
+              and R.rip_num       = C.rip_num
+
+        left join oravue.T_RIP&annee.S as S
+               on R.eta_num_epmsi = S.eta_num_epmsi
+              and R.rip_num       = S.rip_num
+		left join oravue.T_RIP&annee.E as e
+               on R.eta_num_epmsi = e.eta_num
+
+        /* ==== DIAGNOSTICS ASSOCIÉS PSY : 20 DISTINCTS MAX ==== */
+        left join (
+            select * from connection to oracle (
+                select
+                    eta_num_epmsi,
+                    rip_num,
+                    seq_seq_num,
+                    LISTAGG(ass_dgn, ' | ')
+                        WITHIN GROUP (ORDER BY ass_dgn) as other_diagnostic
+                from (
+                    select
+                        eta_num_epmsi,
+                        rip_num,
+                        seq_seq_num,
+                        ass_dgn,
+                        row_number() over (
+                            partition by eta_num_epmsi, rip_num, seq_seq_num
+                            order by ass_dgn
+                        ) as rn
+                    from (
+                        select distinct
+                            eta_num_epmsi,
+                            rip_num,
+                            seq_seq_num,
+                            ass_dgn
+                        from T_RIP&annee.rsad  
+                    ) x
+                ) y
+                where rn <= 20
+                group by
+                    eta_num_epmsi,
+                    rip_num,
+                    seq_seq_num
+            )
+        ) as dmpp
+          on R.eta_num_epmsi = dmpp.eta_num_epmsi
+         and R.rip_num       = dmpp.rip_num
+         and R.seq_seq_num   = dmpp.seq_seq_num
+
+        where C.nir_ano_17 = "BcCr4pwgSUgpUm76W"
+
+        %if &annee < &annee_fin %then %do;
+            union corr all
         %end;
-        ;
-    quit;
+
+    %end;
+    ;
+quit;
 
 %mend pmsi_rip;
 
+proc delete data=orauser.PMSI_RIP;run;
 %pmsi_rip;
 
+
+proc delete data=orauser.pmsi_rip_joined;run;
+proc sql;
+    create table orauser.pmsi_rip_joined as
+    select 
+        a.hospitalisation_id,
+		a.sequence_num,
+		a.ownership,
+        a.ben_nir_psa,
+        a.hospitalisation_start_date,
+        a.hospitalisation_end_date,
+        a.hospitalisation_source_value,
+        a.hospitalisation_type,
+		a.admitting_source_value,
+		a.main_diagnostic,
+		a.other_diagnostic,
+        b.care_site_id
+    from orauser.pmsi_rip a
+    left join orauser.care_site b
+        on a.eta_num_geo = b.care_site_registration_number
+       and a.hospitalisation_start_date >= b.validity_start_date
+       and a.hospitalisation_end_date   <= b.validity_end_date
+    ;
+quit;
