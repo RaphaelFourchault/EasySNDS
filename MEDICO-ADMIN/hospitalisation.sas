@@ -21,7 +21,6 @@
                 when E.sta_eta = "OQN" then 0
                 else .
             end                               as public_ownership,
-				E.soc_rai						 as soc_rai,
                 C.nir_ano_17                     as ben_nir_psa,
                 coalesce(C.rng_nai,'1')          as ben_rng_gem,
                 C.exe_soi_dtd                    as hospitalisation_start_date,
