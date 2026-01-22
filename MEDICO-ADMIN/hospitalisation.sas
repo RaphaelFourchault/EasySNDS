@@ -16,7 +16,11 @@
             select
                 cats(B.eta_num, B.rsa_num)       as hospitalisation_id,
                 U.eta_num_geo                    as eta_num_geo,
-				E.sta_eta						 as ownership,
+				case
+                when E.sta_eta = "DGF" then 1
+                when E.sta_eta = "OQN" then 0
+                else .
+            end                               as public_ownership,
 				E.soc_rai						 as soc_rai,
                 C.nir_ano_17                     as ben_nir_psa,
                 coalesce(C.rng_nai,'1')          as ben_rng_gem,
@@ -164,7 +168,11 @@ proc sql;
         select
             cats(B.eta_num, B.rha_num)       as hospitalisation_id,
             B.eta_num_geo                    as eta_num_geo,
-            E.sta_eta                        as ownership,
+            case
+                when E.sta_eta = "DGF" then 1
+                when E.sta_eta = "OQN" then 0
+                else .
+            end                               as public_ownership,
             C.nir_ano_17                     as ben_nir_psa,
             C.exe_soi_dtd                    as hospitalisation_start_date,
             C.exe_soi_dtf                    as hospitalisation_end_date,
@@ -249,7 +257,11 @@ proc sql;
         select distinct
             cats(B.eta_num_epmsi, B.rhad_num) as hospitalisation_id,
             B.eta_num_geo                     as eta_num_geo,
-            E.sta_eta                         as ownership,
+            case
+                when E.sta_eta = "DGF" then 1
+                when E.sta_eta = "OQN" then 0
+                else .
+            end                               as public_ownership,
             C.nir_ano_17                      as ben_nir_psa,
             coalesce(C.rng_nai,'1')           as ben_rng_gem,
             C.exe_soi_dtd                     as hospitalisation_start_date,
@@ -362,7 +374,11 @@ proc sql;
         select
             cats(R.eta_num_epmsi, R.rip_num) as hospitalisation_id,
             R.eta_num_two                   as eta_num_geo,
-            E.sta_eta                       as ownership,
+            case
+                when E.sta_eta = "DGF" then 1
+                when E.sta_eta = "OQN" then 0
+                else .
+            end                               as public_ownership,
             C.nir_ano_17                    as ben_nir_psa,
             C.exe_soi_dtd                   as hospitalisation_start_date,
             C.exe_soi_dtf                   as hospitalisation_end_date,
