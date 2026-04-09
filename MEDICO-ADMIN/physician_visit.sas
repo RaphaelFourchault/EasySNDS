@@ -1,5 +1,5 @@
-%let DEBUT = 20160101; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
-%let FIN = 20231231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
+%let DEBUT = 20251201; /*Date de Debut de Soins sous la forme AAAAMMJJ, conserver le nom de la variable */
+%let FIN = 20251231; /*Date de Fin de Soins sous la forme AAAAMMJJ, conserver le nom de la variable. */
 
 /* ParamÃ¨tres pour la macro magic_loop - NE PAS MODIFIER */ 
 %LET BORNE = 1; /* 1 : Oui 0 : Non.  Indique si on a une Date de fin soins en parametre de la requete. Si 0 La date de fin de soins sera celle du dernier  mois dispo*/
@@ -63,8 +63,8 @@ run;
 /* Lignes issues de ER_PRS_F sans ER_ETE_F ni ER_PHA_F */
 
 proc sql; 
-    %connectora;
-	CREATE TABLE ORAUSER.PRS_without_ETE_PHA AS 
+    %connectora; 
+	CREATE TABLE work.PRS_without_ETE_PHA AS 
 	SELECT * from connection to Oracle (
         SELECT
             prs.ben_nir_psa, 
@@ -98,7 +98,7 @@ proc sql;
             prs.ORG_CLE_NUM
         FROM 
             sampER_PRS_F prs 
-            LEFT JOIN sampER_ETE_F ete ON
+            LEFT JOIN ER_ETE_F ete ON
                             prs.DCT_ORD_NUM = ete.DCT_ORD_NUM
                             AND prs.FLX_DIS_DTD = ete.FLX_DIS_DTD
                             AND prs.FLX_EMT_NUM = ete.FLX_EMT_NUM 
@@ -108,7 +108,7 @@ proc sql;
                             AND prs.PRS_ORD_NUM = ete.PRS_ORD_NUM
                             AND prs.REM_TYP_AFF = ete.REM_TYP_AFF
                             AND prs.ORG_CLE_NUM = ete.ORG_CLE_NUM
-            LEFT JOIN sampER_PHA_F pha ON
+            LEFT JOIN ER_PHA_F pha ON
                             prs.DCT_ORD_NUM = pha.DCT_ORD_NUM
                             AND prs.FLX_DIS_DTD = pha.FLX_DIS_DTD
                             AND prs.FLX_EMT_NUM = pha.FLX_EMT_NUM 
@@ -140,11 +140,18 @@ proc sql;
                 AND prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
                 AND prs.pfs_exe_num IS NOT NULL 
                 AND prs.pfs_exe_num <> '00000000'
+				AND prs.pse_spe_cod not in (0,99) /*généraliste ou spécialiste*/
+				AND prs.prs_nat_ref=prs.bse_prs_nat /*ligne correspondant à la prestation de référence du remboursement*/
         );
 	disconnect from oracle ; 
 QUIT;
 
+proc freq data=orauser.PRS_without_ETE_PHA; tables prs_nat_ref;run;
+
 /* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hÃ´pital */
+proc sql; create table actes as select * from  work.PRS_without_ETE_PHA a left
+join oraval.ir_nat_v b on a.prs_nat_ref=b.prs_nat;run;
+proc freq data=actes; tables prs_nat_lib /missing;run;
 
 proc sql; 
     %connectora;
@@ -199,9 +206,18 @@ proc sql;
                 OR ete.ete_cat_cod BETWEEN 362 AND 422 
                 AND prs.dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
                 AND prs.prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
-        );
+				AND ete.ETE_IND_TAA ne 1 or ete.ETE_IND_TAA is missing /*hors 71= pour information soins externes et hors T2A=1 = TAA publique*/
+				
+);
 	disconnect from oracle ;    
 QUIT;
+
+
+/* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hÃ´pital */
+proc sql; create table actes_ete as select * from  orauser.PRS_ETE_without_hospital a left
+join oraval.ir_nat_v b on a.prs_nat_ref=b.prs_nat;run;
+
+proc freq data=actes_ete; tables prs_nat_lib / missing;run;
 
 /* Lignes provenant des ACE en MCO et SSR */
 
@@ -225,15 +241,15 @@ QUIT;
                         0                               AS is_responsible_practitionner,
                         NULL                            AS physician_id,
                         CASE 
-                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
-                            ELSE fbstc.exe_spe 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat
                     FROM 
-                        sampT_MCO&annee.CSTC cstc
-                        JOIN sampT_MCO&annee.FBSTC fbstc 
+                        T_MCO&annee.CSTC cstc
+                        JOIN T_MCO&annee.FcSTC fcstc 
                     USING(eta_num, seq_num)
-                    WHERE fbstc.exe_spe IS NOT NULL
+                    WHERE fcstc.exe_spe IS NOT NULL
                     %if &annee < &annee_fin %then UNION ALL
                 %end;
                 %else %do; 
@@ -244,19 +260,19 @@ QUIT;
                         cstc.nir_ano_17                 AS ben_nir_psa, 
                         COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                         cstc.exe_soi_dtd                AS visit_date, 
-                        fbstc.eta_num_geo               AS care_site_source_value,
+                        fcstc.eta_num_geo               AS care_site_source_value,
                         0                               AS is_responsible_practitionner,
                         NULL                            AS physician_id,
                         CASE 
-                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
-                            ELSE fbstc.exe_spe 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat
                     FROM 
-                        sampT_MCO&annee.CSTC cstc
-                        JOIN sampT_MCO&annee.FBSTC fbstc 
+                        T_MCO&annee.CSTC cstc
+                        JOIN T_MCO&annee.FCSTC fcstc 
                     USING(eta_num, seq_num)
-                    WHERE fbstc.exe_spe IS NOT NULL
+                    WHERE fcstc.exe_spe IS NOT NULL
                     %if &annee < &annee_fin %then UNION ALL
                 %end;
             %end;     
@@ -267,6 +283,15 @@ QUIT;
 
 %ace_mco;
 
+
+proc sql;
+create table actes_mco as
+select *
+from orauser.ACE_MCO a
+left join oraval.ir_spe_v b
+on input(a.pse_spe_cod, best.) = b.pfs_spe_cod;
+quit;
+proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
 /* SSR */
 
 %macro ace_ssr();
@@ -287,15 +312,15 @@ QUIT;
                         0                               AS is_responsible_practitionner,
                         NULL                            AS physician_id,
                         CASE 
-                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
-                            ELSE fbstc.exe_spe 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat
                     FROM 
-                        sampT_SSR&annee.CSTC cstc
-                        JOIN sampT_SSR&annee.FBSTC fbstc
+                        T_SSR&annee.CSTC cstc
+                        JOIN T_SSR&annee.fcstc fcstc
                     USING(eta_num, seq_num)
-                    WHERE fbstc.exe_spe IS NOT NULL
+                    WHERE fcstc.exe_spe IS NOT NULL
                     %if &annee < &annee_fin %then UNION ALL
                 %end;
                 %else %do; 
@@ -306,19 +331,19 @@ QUIT;
                         cstc.nir_ano_17                 AS ben_nir_psa, 
                         COALESCE(cstc.rng_nai, '1')     AS ben_rng_gem,   
                         cstc.exe_soi_dtd                AS visit_date,
-                        fbstc.eta_num_geo               AS care_site_source_value,
+                        fcstc.eta_num_geo               AS care_site_source_value,
                         0                               AS is_responsible_practitionner,
                         NULL                            AS physician_id,
                         CASE 
-                            WHEN fbstc.exe_spe LIKE '0%' THEN SUBSTR(fbstc.exe_spe, 2) 
-                            ELSE fbstc.exe_spe 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat
                     FROM 
-                        sampT_SSR&annee.CSTC cstc
-                        JOIN sampT_SSR&annee.FBSTC fbstc
+                        T_SSR&annee.CSTC cstc
+                        JOIN T_SSR&annee.fcstc fcstc
                     USING(eta_num, seq_num)
-                    WHERE fbstc.exe_spe IS NOT NULL
+                    WHERE fcstc.exe_spe IS NOT NULL
                 %end;
             %end;    
             );
@@ -328,6 +353,15 @@ QUIT;
 
 %ace_ssr;
 
+
+proc sql;
+create table actes_mco as
+select *
+from orauser.ACE_MCO a
+left join oraval.ir_spe_v b
+on input(a.pse_spe_cod, best.) = b.pfs_spe_cod;
+quit;
+proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
 /* On procÃ¨de Ã  l'union des tables PMSI avec un visit_id */ 
 
 proc sql; 
