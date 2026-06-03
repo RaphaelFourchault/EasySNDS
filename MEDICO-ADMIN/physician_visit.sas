@@ -78,6 +78,7 @@ proc sql;
             prs.pfs_exe_num AS physician_id,
             prs.pse_spe_cod,
             prs.pse_act_nat,
+			0 as ACE,
             /* ClÃ©s additionnelles d'identification d'une visite */
             prs.pfs_exe_num,
             prs.pfs_pre_num,
@@ -140,7 +141,7 @@ proc sql;
                 AND prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
                 AND prs.pfs_exe_num IS NOT NULL 
                 AND prs.pfs_exe_num <> '00000000'
-				AND prs.pse_spe_cod not in (0,99) /*généraliste ou spécialiste*/
+				AND prs.pse_spe_cod not in (0,99, 34) /*généraliste ou spécialiste*/
 				AND prs.prs_nat_ref=prs.bse_prs_nat /*ligne correspondant à la prestation de référence du remboursement*/
         );
 	disconnect from oracle ; 
@@ -155,7 +156,7 @@ proc freq data=actes; tables prs_nat_lib /missing;run;
 
 proc sql; 
     %connectora;
-	CREATE TABLE ORAUSER.PRS_ETE_without_hospital AS 
+	CREATE TABLE ORAUSER.PRS_ETE_without_public_hospital AS 
 	SELECT * from connection to Oracle (
         SELECT
             prs.ben_nir_psa, 
@@ -170,6 +171,10 @@ proc sql;
             prs.pfs_exe_num AS physician_id,
             prs.pse_spe_cod,
             prs.pse_act_nat,
+			case 
+				 when ete.mdt_cod = 7 then 1
+				 else 0
+			end ACE,
             /* ClÃ©s additionnelles d'identification d'une visite */
             prs.pfs_exe_num,
             prs.pfs_pre_num,
@@ -207,11 +212,13 @@ proc sql;
                 AND prs.dpn_qlf <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
                 AND prs.prs_dpn_qlp <> '71' /*lignes qui ne font pas l'objet d'un remboursement */
 				AND ete.ETE_IND_TAA ne 1 or ete.ETE_IND_TAA is missing /*hors 71= pour information soins externes et hors T2A=1 = TAA publique*/
-				
+				AND ete.mdt_cod in (0, 7, 19)
+				and prs.pse_spe_cod not in (0,99, 34)
 );
 	disconnect from oracle ;    
 QUIT;
-
+/*ou ajouter filtre sur mdt_cod : ne conserver que mdt_cod = 0 (centres de santé), 
+7 (ACE cliniques), 19 (traitements et cures ambulatoires), peut etre 16 (à domicile) et 23 (chir ambulatoire) ?
 
 /* Lignes issues de le jointure entre ER_PRS_F et ER_ETE_F, en filtrant les lignes transmises de l'hÃ´pital */
 proc sql; create table actes_ete as select * from  orauser.PRS_ETE_without_hospital a left
@@ -226,8 +233,8 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
 %macro ace_mco();
     proc sql; 
         %connectora;
-    	CREATE TABLE ORAUSER.ACE_MCO AS 
-    	SELECT * from connection to Oracle (
+    CREATE TABLE ORAUSER.ACE_MCO AS 
+    SELECT * from connection to Oracle (
         %do annee = &annee_debut %to &annee_fin;
                 %if &annee < 2016 %then %do;
                     SELECT
@@ -244,13 +251,25 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
-                        NULL                            AS pse_act_nat
+                        NULL                            AS pse_act_nat,
+                        1                               AS ACE
                     FROM 
                         T_MCO&annee.CSTC cstc
                         JOIN T_MCO&annee.FcSTC fcstc 
                     USING(eta_num, seq_num)
-                    WHERE fcstc.exe_spe IS NOT NULL
-                    %if &annee < &annee_fin %then UNION ALL
+                    WHERE fcstc.exe_spe IS NOT NULL and exe_spe not in (0, 19, 21, 24, 25, 26, 27, 
+					28, 29, 30, 39, 40, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61, 62, 53, 64, 65, 
+					66, 67, 68, 99, 86, 87, 88, 89)/*on élimine tous les PS qui ne sont pas médecins*/
+                    GROUP BY
+                        eta_num,
+                        seq_num,
+                        cstc.nir_ano_17,
+                        cstc.exe_soi_dtd,
+                        CASE 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
+                        END /*on regroupe par jour et patient et spécialité medicale*/
+                    %if &annee < &annee_fin %then UNION ALL;
                 %end;
                 %else %do; 
                     SELECT
@@ -267,17 +286,29 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
-                        NULL                            AS pse_act_nat
+                        NULL                            AS pse_act_nat,
+                        1                               AS ACE
                     FROM 
                         T_MCO&annee.CSTC cstc
                         JOIN T_MCO&annee.FCSTC fcstc 
                     USING(eta_num, seq_num)
-                    WHERE fcstc.exe_spe IS NOT NULL
-                    %if &annee < &annee_fin %then UNION ALL
+                    WHERE fcstc.exe_spe IS NOT NULL and fcstc.exe_spe not in (0, 19, 21, 24, 25, 26, 27, 
+					28, 29, 30, 39, 40, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61, 62, 53, 64, 65, 
+					66, 67, 68, 99, 86, 87, 88, 89)/*on élimine tous les PS qui ne sont pas médecins*/
+                    GROUP BY
+                        eta_num,
+                        seq_num,
+                        cstc.nir_ano_17,
+                        cstc.exe_soi_dtd,
+                        CASE 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
+                        END /*on regroupe par jour et patient et spécialité medicale*/
+                    %if &annee < &annee_fin %then UNION ALL;
                 %end;
             %end;     
             );
-    	disconnect from oracle ; 
+    disconnect from oracle ; 
     QUIT;
 %mend ace_mco;
 
@@ -315,13 +346,25 @@ proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
-                        NULL                            AS pse_act_nat
+                        NULL                            AS pse_act_nat,
+						1 as ACE
                     FROM 
                         T_SSR&annee.CSTC cstc
                         JOIN T_SSR&annee.fcstc fcstc
                     USING(eta_num, seq_num)
-                    WHERE fcstc.exe_spe IS NOT NULL
-                    %if &annee < &annee_fin %then UNION ALL
+                    WHERE fcstc.exe_spe IS NOT NULL and fcstc.exe_spe not in (0, 19, 21, 24, 25, 26, 27, 
+					28, 29, 30, 39, 40, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61, 62, 53, 64, 65, 
+					66, 67, 68, 99, 86, 87, 88, 89)/*on élimine tous les PS qui ne sont pas médecins*/
+					 GROUP BY
+                        eta_num,
+                        seq_num,
+                        cstc.nir_ano_17,
+                        cstc.exe_soi_dtd,
+                        CASE 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
+                        END /*on regroupe par jour et patient et spécialité medicale*/
+                    %if &annee < &annee_fin %then UNION ALL;
                 %end;
                 %else %do; 
                     SELECT
@@ -338,12 +381,25 @@ proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
-                        NULL                            AS pse_act_nat
+                        NULL                            AS pse_act_nat,
+						1 as ACE
                     FROM 
                         T_SSR&annee.CSTC cstc
                         JOIN T_SSR&annee.fcstc fcstc
                     USING(eta_num, seq_num)
-                    WHERE fcstc.exe_spe IS NOT NULL
+                    WHERE fcstc.exe_spe IS NOT NULL and fcstc.exe_spe not in (0, 19, 21, 24, 25, 26, 27, 
+					28, 29, 30, 39, 40, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61, 62, 53, 64, 65, 
+					66, 67, 68, 99, 86, 87, 88, 89)/*on élimine tous les PS qui ne sont pas médecins*/
+					 GROUP BY
+                        eta_num,
+                        seq_num,
+                        cstc.nir_ano_17,
+                        cstc.exe_soi_dtd,
+                        CASE 
+                            WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
+                            ELSE fcstc.exe_spe 
+                        END /*on regroupe par jour et patient et spécialité medicale*/
+
                 %end;
             %end;    
             );
@@ -377,7 +433,8 @@ proc sql;
             is_responsible_practitionner,
             physician_id,
             pse_spe_cod,
-            pse_act_nat 
+            pse_act_nat,
+			ACE 
         FROM ace_mco 
         UNION ALL
         SELECT 
@@ -389,7 +446,8 @@ proc sql;
             is_responsible_practitionner,
             physician_id,
             pse_spe_cod,
-            pse_act_nat 
+            pse_act_nat,
+			ACE
         FROM ace_ssr            
         );
 	disconnect from oracle ; 
@@ -420,7 +478,8 @@ proc sql;
             is_responsible_practitionner,
             physician_id,
             CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
-            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat 
+            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat,
+			ACE 
         FROM PRS_without_ETE_PHA 
         UNION ALL
         SELECT 
@@ -442,7 +501,8 @@ proc sql;
             is_responsible_practitionner,
             physician_id,
             CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
-            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat 
+            CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat ,
+			ACE
         FROM PRS_ETE_without_hospital            
         );
 	disconnect from oracle ; 

@@ -16,9 +16,9 @@ proc sql;
         )
         /* Étape 2 : récupérer toutes les variables décrivant la situation du PS à cette date */
         select
-            b.pfs_pfs_num          as practice_id,
-            b.pfs_pfs_num,
-            b.sta_pfs_num,         /*numero identifiant du PS*/
+            b.pfs_pfs_num          as provider_practice,
+            b.act_cab_cod 		   as main_practice,
+            b.sta_pfs_num		   as provider,         /*numero identifiant du PS*/
             b.ipp_sex_cod          as sex,
             b.ipp_ann_nai          as birth_year,
             b.pfs_cod_pos          as postal_code,
@@ -35,7 +35,15 @@ proc sql;
         join derniere_ligne d
           on b.pfs_pfs_num = d.pfs_pfs_num
          and to_date(b.dte_ann_trt || b.dte_moi_fin, 'YYYYMM') = d.practice_end
-        where b.exc_fin_mtf = '0'
+        where b.exc_fin_mtf = '0' and 
+
+
+		sta_pfs_num in ('A09336084','A52337871',
+'A42488733',
+'A42488732',
+'A90485737',
+'A86335157',
+'A86335150')
     );
     disconnect from oracle;
 quit;
@@ -64,9 +72,9 @@ run;
 proc sql;
     create table work.provider_location_raw as
     select
-        a.pfs_pfs_num,
-        a.practice_id,
-        a.sta_pfs_num,
+        a.provider_practice,
+        a.main_practice,
+        a.provider,
         a.sex,
         a.birth_year,
         a.specialty,
@@ -122,12 +130,12 @@ data provider_location_dates; set provider_location_dates;
                                  put(day(datepart(validity_end_date)), z2.);
     
     /* Concaténation des trois éléments (identique à Python) */
-    practice_id_str = strip(pfs_pfs_num) || 
+    practice_id_str = strip(provider_practice) || 
                          strip(validity_start_date_formatted) || 
                          strip(validity_end_date_formatted);
     
     /* Calcul du hachage SHA-256 */
-    practice_id = lowcase(put(sha256(practice_id_str), $hex64.));
+    provider_practice_id = lowcase(put(sha256(practice_id_str), $hex64.));
 	run;
 /*on stocke cette table finale dans orauser */
 
@@ -145,3 +153,7 @@ city
 ); 
 set provider_location_dates; run;
 
+
+%let chemin_sample = %sysget(HOME)/sasdata/REPESNDS;
+LIBNAME sample "&chemin_sample";
+data sample.provider; set provider; run;
