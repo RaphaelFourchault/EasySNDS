@@ -78,7 +78,7 @@ proc sql;
             prs.pfs_exe_num AS physician_id,
             prs.pse_spe_cod,
             prs.pse_act_nat,
-			0 as ACE,
+			0 as care_site_type,
             /* ClÃ©s additionnelles d'identification d'une visite */
             prs.pfs_exe_num,
             prs.pfs_pre_num,
@@ -171,10 +171,7 @@ proc sql;
             prs.pfs_exe_num AS physician_id,
             prs.pse_spe_cod,
             prs.pse_act_nat,
-			case 
-				 when ete.mdt_cod = 7 then 1
-				 else 0
-			end ACE,
+			1 as care_site_type,
             /* ClÃ©s additionnelles d'identification d'une visite */
             prs.pfs_exe_num,
             prs.pfs_pre_num,
@@ -252,14 +249,14 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat,
-                        1                               AS ACE
+                        2 as care_site_type
                     FROM 
                         T_MCO&annee.CSTC cstc
                         JOIN T_MCO&annee.FcSTC fcstc 
                     USING(eta_num, seq_num)
                     WHERE fcstc.exe_spe IS NOT NULL and exe_spe not in (0, 19, 21, 24, 25, 26, 27, 
 					28, 29, 30, 39, 40, 50, 51, 52, 53, 54, 55, 56, 57, 60, 61, 62, 53, 64, 65, 
-					66, 67, 68, 99, 86, 87, 88, 89)/*on élimine tous les PS qui ne sont pas médecins*/
+					66, 67, 68, 99, 86, 87, 88, 89) /*on élimine tous les PS qui ne sont pas médecins*/
                     GROUP BY
                         eta_num,
                         seq_num,
@@ -268,7 +265,7 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
                         CASE 
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
-                        END /*on regroupe par jour et patient et spécialité medicale*/
+                        END /*on groupe pour n'avoir qu'une ligne par type de PS par jour*/
                     %if &annee < &annee_fin %then UNION ALL;
                 %end;
                 %else %do; 
@@ -287,7 +284,7 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat,
-                        1                               AS ACE
+                        2 as care_site_type
                     FROM 
                         T_MCO&annee.CSTC cstc
                         JOIN T_MCO&annee.FCSTC fcstc 
@@ -303,7 +300,7 @@ proc freq data=actes_ete; tables prs_nat_lib / missing;run;
                         CASE 
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
-                        END /*on regroupe par jour et patient et spécialité medicale*/
+                        END
                     %if &annee < &annee_fin %then UNION ALL;
                 %end;
             %end;     
@@ -347,7 +344,7 @@ proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat,
-						1 as ACE
+						2 as care_site_type
                     FROM 
                         T_SSR&annee.CSTC cstc
                         JOIN T_SSR&annee.fcstc fcstc
@@ -363,7 +360,7 @@ proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
                         CASE 
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
-                        END /*on regroupe par jour et patient et spécialité medicale*/
+                        END
                     %if &annee < &annee_fin %then UNION ALL;
                 %end;
                 %else %do; 
@@ -382,7 +379,7 @@ proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
                             ELSE fcstc.exe_spe 
                         END AS pse_spe_cod,
                         NULL                            AS pse_act_nat,
-						1 as ACE
+						2 as care_site_type
                     FROM 
                         T_SSR&annee.CSTC cstc
                         JOIN T_SSR&annee.fcstc fcstc
@@ -398,7 +395,7 @@ proc freq data=actes_mco; tables pfs_spe_lib / missing;run;
                         CASE 
                             WHEN fcstc.exe_spe LIKE '0%' THEN SUBSTR(fcstc.exe_spe, 2) 
                             ELSE fcstc.exe_spe 
-                        END /*on regroupe par jour et patient et spécialité medicale*/
+                        END
 
                 %end;
             %end;    
@@ -434,7 +431,7 @@ proc sql;
             physician_id,
             pse_spe_cod,
             pse_act_nat,
-			ACE 
+			care_site_type 
         FROM ace_mco 
         UNION ALL
         SELECT 
@@ -447,7 +444,7 @@ proc sql;
             physician_id,
             pse_spe_cod,
             pse_act_nat,
-			ACE
+			care_site_type
         FROM ace_ssr            
         );
 	disconnect from oracle ; 
@@ -479,7 +476,7 @@ proc sql;
             physician_id,
             CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
             CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat,
-			ACE 
+			care_site_type 
         FROM PRS_without_ETE_PHA 
         UNION ALL
         SELECT 
@@ -502,7 +499,7 @@ proc sql;
             physician_id,
             CAST(pse_spe_cod AS VARCHAR(2)) AS pse_spe_cod,
             CAST(pse_act_nat AS VARCHAR(2)) AS pse_act_nat ,
-			ACE
+			care_site_type
         FROM PRS_ETE_without_hospital            
         );
 	disconnect from oracle ; 
