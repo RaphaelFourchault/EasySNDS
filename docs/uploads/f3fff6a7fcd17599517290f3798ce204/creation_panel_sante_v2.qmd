@@ -1,0 +1,953 @@
+---
+title: "Untitled"
+format: html
+editor: visual
+---
+
+```{r}
+gc()
+```
+
+## Packages
+
+```{r}
+library(lubridate)
+library(dplyr)
+library(arrow)
+library(data.table)
+library(tidyr)
+library(glue)
+library(DBI)
+```
+
+## Paths
+
+```{r}
+home <- '~/REPAPOCA/'
+data_dir <- paste0(home, 'data/')
+ext_dir <- paste0(data_dir, 'extraction_v2/')
+panel_dir <- paste0(data_dir, 'creation_panel_v2/')
+autre_dir <- paste0(data_dir, 'autre/')
+```
+
+```{r}
+panel <- arrow::read_parquet(paste0(panel_dir, 'structure_panel_v2.parquet'))
+setDT(panel)
+
+panel[, EXE_SOI_AMD := as.integer(EXE_SOI_AMD)]
+setkeyv(panel, c('BEN_IDT_ANO', 'EXE_SOI_AMD'))
+```
+
+```{r}
+panel <- panel %>% rename(BEN_RES_DPT_last = BEN_RES_DPT,
+                          BEN_RES_COM_last = BEN_RES_COM)
+
+PRS_GRD_CAT_dcir <- c("MedGenLibV", "MedSpeLibV", "SageFemmeLibV", "DentisteLibV", "InfLibV", "MKLibV", "OrthophonisteLibV", "OrthoptisteLibV", "PodologueLibV", "CentreDeSanté", "Labo", "MedicamentV", "LPP", "TransportV", "IJMaladie", "IJATMP",
+"IJMat", "AutreSDV", "CpHAD", "CpMCOHospit", "CpMCOAmb", "AutrePrv")
+
+for (cat in PRS_GRD_CAT_dcir){
+    panel[, paste0('PRT_LGL_MNT_', cat) := NA_real_] }
+
+panel[,PRT_LGL_MNT_HpubMCOHospit := NA_real_]
+panel[,PRT_LGL_MNT_HpubMCOACE := NA_real_]
+panel[,PRT_LGL_MNT_HpubHAD := NA_real_]
+
+panel[, BEN_NAI_AME_0_2ans := NA_integer_]
+
+panel[, BEN_RES_COD := NA_character_]
+```
+
+```{r}
+years <- 2014:2021
+periods <- c('0101_3006', '0107_3112')
+```
+
+```{r}
+for (year in years){
+  
+  message(year)
+  
+  #____________DCIR____________#
+  
+  message('DCIR')
+  
+  for(period in periods){
+    
+    message(period)
+    dcir_view <- arrow::open_dataset(paste0(ext_dir,
+                                            'dcir_', period, '_', year,
+                                            '.parquet'),
+                                            thrift_string_size_limit = 1e9)
+
+    dcir <- setDT(dcir_view %>% select(BEN_IDT_ANO, EXE_SOI_AMD,
+                                       BEN_RES_DPT, BEN_RES_COM,
+                                       PRS_GRD_CAT,
+                                       BSE_REM_MNT, CPL_REM_MNT,
+                                       BEN_AMA_COD) %>%
+                                filter( !(is.na(BEN_IDT_ANO)) ) %>%
+                                collect()
+                  )
+    
+    dcir[, EXE_SOI_AMD := as.integer(EXE_SOI_AMD)]
+    
+    dcir[is.na(BSE_REM_MNT), BSE_REM_MNT := 0]
+    dcir[is.na(CPL_REM_MNT), CPL_REM_MNT := 0]
+    
+    dcir[, PRT_LGL_MNT := BSE_REM_MNT + CPL_REM_MNT]
+    
+    dcir_mnt <- dcir[, .(PRT_LGL_MNT = sum(PRT_LGL_MNT)),
+                       by = .(BEN_IDT_ANO, EXE_SOI_AMD, PRS_GRD_CAT)]
+    
+    dcir_mnt_wide <- dcast(dcir_mnt,
+                           BEN_IDT_ANO + EXE_SOI_AMD ~ paste0("PRT_LGL_MNT_",
+                                                               PRS_GRD_CAT),
+                           value.var = "PRT_LGL_MNT",
+                           fill = 0
+                          )
+    
+    for (cat in PRS_GRD_CAT_dcir) {
+      
+      colname <- paste0("PRT_LGL_MNT_", cat)
+      
+      panel[dcir_mnt_wide,
+            (colname) := {
+                          x <- get(colname)
+                          y <- get(paste0('i.', colname))
+                          fifelse(is.na(x), y, x)
+                         },
+           on = c("BEN_IDT_ANO", "EXE_SOI_AMD")]
+                                  }
+
+    rm(dcir_mnt)
+    rm(dcir_mnt_wide)
+    
+    #____
+    
+    dcir_0_2ans <- dcir[BEN_AMA_COD >= 1000 & BEN_AMA_COD <= 1024]
+    
+    dcir_0_2ans <- dcir_0_2ans [, .SD[1], by = BEN_IDT_ANO]
+    
+    dcir_0_2ans[, BEN_NAI_AME_0_2ans := dmy(paste("01",
+                                            substr(EXE_SOI_AMD, 5, 6),
+                                            substr(EXE_SOI_AMD, 1, 4),
+                                            sep = '-')
+                                           ) %m-% months(BEN_AMA_COD - 1000)
+               ]
+    
+    dcir_0_2ans <- dcir_0_2ans %>% select(BEN_IDT_ANO, EXE_SOI_AMD,
+                                          BEN_NAI_AME_0_2ans)
+    
+    dcir_0_2ans[, BEN_NAI_AME_0_2ans := as.character(BEN_NAI_AME_0_2ans)]
+
+    dcir_0_2ans[, BEN_NAI_AME_0_2ans := as.integer( paste0(
+                    substr(BEN_NAI_AME_0_2ans, 1, 4),
+                    substr(BEN_NAI_AME_0_2ans, 6, 7)        
+                                                          ) 
+                                                  )]
+    
+    setkey(dcir_0_2ans, 'BEN_IDT_ANO')
+    
+    panel[dcir_0_2ans,
+          BEN_NAI_AME_0_2ans := fifelse(
+                                        is.na(BEN_NAI_AME_0_2ans),
+                                        i.BEN_NAI_AME_0_2ans,
+                                        BEN_NAI_AME_0_2ans
+                                        ),
+          on = 'BEN_IDT_ANO']
+    
+    rm(dcir_0_2ans)
+    
+    #____
+    
+    dcir[, BEN_RES_COD := paste0(BEN_RES_DPT, BEN_RES_COM)]
+    
+    dcir_com <- dcir[!(is.na(BEN_RES_COD)) &
+                      (nchar(BEN_RES_COD) == 6) &
+                     !(
+                        substr(BEN_RES_COD, 1, 3) %in% c("999", "000", '099') |
+                        substr(BEN_RES_COD, 4, 6) %in% c("999", "000")
+                       ) ] %>% select(BEN_IDT_ANO, EXE_SOI_AMD, BEN_RES_COD)
+    
+    setkeyv(dcir_com, c('BEN_IDT_ANO', 'EXE_SOI_AMD'))
+    
+    dcir_com <- dcir_com[,
+                         .N,
+                         by = .(BEN_IDT_ANO, EXE_SOI_AMD, BEN_RES_COD) 
+                        ][order(-N),
+                          .SD[1],
+                          by = .(BEN_IDT_ANO, EXE_SOI_AMD)][, N := NULL]
+    
+    panel[dcir_com,
+          BEN_RES_COD := fifelse( is.na(BEN_RES_COD),
+                                  as.character(i.BEN_RES_COD),
+                                  as.character(BEN_RES_COD)
+                                ),
+          on = c('BEN_IDT_ANO', 'EXE_SOI_AMD')]
+    
+    rm(dcir_com)
+    rm(dcir)
+    gc()
+  }
+  
+  #____________PMSI MCO HOSPITALISATIONS____________#
+  
+  pmsi_mco <- read_parquet(paste0(ext_dir, 'pmsi_mco_hos_', year, '.parquet'))
+  
+  try(pmsi_mco <- pmsi_mco %>% rename(EXE_SOI_AMD = C_EXE_SOI_AMD), silent = TRUE)
+  
+  pmsi_mco <- pmsi_mco %>% select(NIR_ANO_17, EXE_SOI_AMD,
+                                  MNT_TOT_AM,
+                                  BEN_RES_COD) %>%
+                           rename(BEN_NIR_PSA = NIR_ANO_17)
+  
+  setDT(pmsi_mco)
+  
+  setkeyv(pmsi_mco, c('BEN_NIR_PSA', 'EXE_SOI_AMD'))
+  
+  pmsi_mco[, EXE_SOI_AMD := as.integer(EXE_SOI_AMD)]
+  pmsi_mco[, BEN_RES_COD := paste0('0', BEN_RES_COD)]
+  
+  pmsi_mco_mnt <- pmsi_mco[, .(PRT_LGL_MNT_HpubMCOHospit = sum(MNT_TOT_AM)),
+                            by = .(BEN_NIR_PSA, EXE_SOI_AMD)]
+  
+  panel[pmsi_mco_mnt,
+        PRT_LGL_MNT_HpubMCOHospit := fifelse(is.na(PRT_LGL_MNT_HpubMCOHospit),
+                                             i.PRT_LGL_MNT_HpubMCOHospit,
+                                             PRT_LGL_MNT_HpubMCOHospit
+                                             ),
+        on = c('BEN_NIR_PSA', 'EXE_SOI_AMD')]
+  
+  rm(pmsi_mco_mnt)
+  
+  #____
+  
+  pmsi_mco_com <- pmsi_mco[!(is.na(BEN_RES_COD)) &
+                            (nchar(BEN_RES_COD) == 6) &
+                           !(
+                          substr(BEN_RES_COD, 1, 3) == "000" |
+                          substr(BEN_RES_COD, 4, 6) == "000"
+                             ) ] %>% select(BEN_NIR_PSA, EXE_SOI_AMD, BEN_RES_COD)
+  
+  pmsi_mco_com <- pmsi_mco_com[,
+                               .N,
+                               by = .(BEN_NIR_PSA, EXE_SOI_AMD, BEN_RES_COD)
+                               ][order(-N),
+                                 .SD[1], by = .(BEN_NIR_PSA, EXE_SOI_AMD)
+                                ][,
+                                  N := NULL]
+  
+  panel[pmsi_mco_com,
+        BEN_RES_COD := fifelse(
+                               is.na(BEN_RES_COD),
+                               i.BEN_RES_COD,
+                               BEN_RES_COD
+                              ),
+        on = c('BEN_NIR_PSA', 'EXE_SOI_AMD')]
+  
+  rm(pmsi_mco_com)
+  rm(pmsi_mco)
+  
+  message('Hospitalisations')
+  
+  #____________PMSI MCO ACE____________#
+  
+  pmsi_mco_ace <- read_parquet(paste0(ext_dir, 'pmsi_mco_ace_', year, '.parquet'))
+  
+  try(pmsi_mco_ace <- pmsi_mco_ace %>% rename(EXE_SOI_AMD = C_EXE_SOI_AMD),
+      silent = TRUE)
+  
+  pmsi_mco_ace <- pmsi_mco_ace %>% select(NIR_ANO_17, EXE_SOI_AMD, MNT_BR)%>%
+                                   rename(BEN_NIR_PSA = NIR_ANO_17)
+  
+  setDT(pmsi_mco_ace)
+  
+  setkeyv(pmsi_mco_ace, c('BEN_NIR_PSA', 'EXE_SOI_AMD'))
+  
+  pmsi_mco_ace[, EXE_SOI_AMD := as.integer(EXE_SOI_AMD)]
+  
+  pmsi_mco_ace <- pmsi_mco_ace[, .(PRT_LGL_MNT_HpubMCOACE = sum(MNT_BR)),
+                               by = .(BEN_NIR_PSA, EXE_SOI_AMD)]
+  
+  panel[pmsi_mco_ace,
+        PRT_LGL_MNT_HpubMCOACE := fifelse(is.na(PRT_LGL_MNT_HpubMCOACE),
+                                          i.PRT_LGL_MNT_HpubMCOACE,
+                                          PRT_LGL_MNT_HpubMCOACE
+                                          ),
+        on = c('BEN_NIR_PSA', 'EXE_SOI_AMD')]
+  
+  rm(pmsi_mco_ace)
+  
+  #____________PMSI HAD____________#
+  
+  if(year < 2021){
+    
+    pmsi_had <- read_parquet(paste0(ext_dir, 'pmsi_had_', year,'.parquet'))
+    
+    try(pmsi_had <- pmsi_had %>% rename(EXE_SOI_AMD = C_EXE_SOI_AMD),
+        silent = TRUE)
+    
+    pmsi_had <- pmsi_had %>% select(NIR_ANO_17, EXE_SOI_AMD, TOT_MNT_AM) %>%
+                             rename(BEN_NIR_PSA = NIR_ANO_17)
+    
+    setDT(pmsi_had)
+    
+    setkeyv(pmsi_had, c('BEN_NIR_PSA', 'EXE_SOI_AMD'))
+    
+    pmsi_had[, EXE_SOI_AMD := as.integer(EXE_SOI_AMD)]
+    
+    pmsi_had <- pmsi_had[,
+                         .(PRT_LGL_MNT_HpubHAD = sum(TOT_MNT_AM)),
+                         by = .(BEN_NIR_PSA, EXE_SOI_AMD)]
+    
+    panel[pmsi_had,
+          PRT_LGL_MNT_HpubHAD := fifelse(
+                                         is.na(PRT_LGL_MNT_HpubHAD),
+                                         i.PRT_LGL_MNT_HpubHAD,
+                                         PRT_LGL_MNT_HpubHAD
+                                        ),
+          on = c('BEN_NIR_PSA', 'EXE_SOI_AMD')]
+    
+    rm(pmsi_had)}
+  
+  gc()
+    
+                 }
+```
+
+```{r}
+nrow(panel) # 139 842 298
+panel[, uniqueN(BEN_IDT_ANO)] # 1 585 186
+```
+
+```{r}
+panel[, BEN_NAI_ANN := as.integer(BEN_NAI_ANN)]
+panel[, BEN_AGE_ANN := as.integer( substr(EXE_SOI_AMD, 1, 4) ) - BEN_NAI_ANN]
+
+panel <- panel[ ( BEN_AGE_ANN > 0 ) | ( is.na(BEN_NAI_AME_0_2ans) ) | 
+                ( EXE_SOI_AMD >= BEN_NAI_AME_0_2ans ) ]
+```
+
+```{r}
+nrow(panel) # 139 331 986
+panel[, uniqueN(BEN_IDT_ANO)] # 1 585 186
+```
+
+```{r}
+cols_mnt <- grep("^PRT_LGL_MNT", names(panel), value = TRUE)
+
+panel[, 
+      (cols_mnt) := lapply(.SD, function(x) fifelse(is.na(x), 0, x)),
+      .SDcols = cols_mnt]
+```
+
+```{r}
+panel[, BEN_RES_COD_last := NA_character_]
+
+panel[( !is.na(BEN_RES_COM_last) ) &
+      ( !is.na(BEN_RES_DPT_last) ) &
+      (!( BEN_RES_COM_last %in% c('999', '000') )) & 
+      (!( BEN_RES_DPT_last %in% c('999', '000', '099') )),
+      BEN_RES_COD_last := paste0(BEN_RES_DPT_last, BEN_RES_COM_last)]
+
+panel[substr(BEN_RES_COD, 1, 3) %in% c('999', '000', '888', '099') |
+      substr(BEN_RES_COD, 4, 6) %in% c('999', '000'),
+      BEN_RES_COD := NA_character_]
+
+panel[, MAX_TRT_DTD := as.character(MAX_TRT_DTD)]
+panel[, MAX_TRT_AMD := as.integer( paste0( substr(MAX_TRT_DTD, 1, 4),
+                                           substr(MAX_TRT_DTD, 6, 7))
+                                )]
+```
+
+```{r}
+panel[, BEN_RES_COD_last_int := as.integer(BEN_RES_COD_last)]
+```
+
+Trier les données par individu et date pour garantir un bon ordre temporel
+
+```{r}
+setorder(panel, BEN_IDT_ANO, EXE_SOI_AMD)
+```
+
+Convertir temporairement les codes de commune en `integer` pour pouvoir utiliser `nafill()`
+
+```{r}
+panel[, BEN_RES_COD_int := as.integer(BEN_RES_COD)]
+```
+
+Imputer les valeurs manquantes à partir des valeurs précédentes
+
+```{r}
+panel[, 
+      BEN_RES_COD_forward := nafill(BEN_RES_COD_int, type = "locf"),
+      by = BEN_IDT_ANO]
+
+```
+
+Imputer les valeurs manquantes à partir des valeurs suivantes
+
+```{r}
+panel[, 
+      BEN_RES_COD_backward := nafill(BEN_RES_COD_int, type = "nocb"),
+      by = BEN_IDT_ANO]
+```
+
+Enregistrer les dates d'origine des valeurs forward et backward pour calculer la distance temporelle
+
+```{r}
+panel[, EXE_SOI_AMD_forward := EXE_SOI_AMD]
+panel[is.na(BEN_RES_COD_int), EXE_SOI_AMD_forward := NA_integer_]
+panel[, 
+      EXE_SOI_AMD_forward := nafill(EXE_SOI_AMD_forward, type = "locf"),
+      by = BEN_IDT_ANO]
+
+panel[, EXE_SOI_AMD_backward := EXE_SOI_AMD]
+panel[is.na(BEN_RES_COD_int), EXE_SOI_AMD_backward := NA_integer_]
+panel[, 
+      EXE_SOI_AMD_backward := nafill(EXE_SOI_AMD_backward, type = "nocb"),
+      by = BEN_IDT_ANO]
+```
+
+Créer une fonction pour calculer l'écart en mois entre deux codes aaaamm
+
+```{r}
+distance_en_mois <- function(from, to) {
+  abs( (to %/% 100 - from %/% 100) * 12 + (to %% 100 - from %% 100) )}
+```
+
+Calcul de la distance temporelle entre l'observation et la valeur forward/backward
+
+```{r}
+panel[, dist_forward := distance_en_mois(EXE_SOI_AMD, EXE_SOI_AMD_forward)]
+panel[, dist_backward := distance_en_mois(EXE_SOI_AMD, EXE_SOI_AMD_backward)]
+```
+
+Choisir la valeur la plus proche dans le temps, ou garder la valeur d'origine si non manquante
+
+```{r}
+
+panel[, BEN_RES_COD_imputed_int := NA_integer_]
+
+panel[, 
+      BEN_RES_COD_imputed_int := fifelse(is.na(BEN_RES_COD_int),
+                                     fifelse(
+  is.na(BEN_RES_COD_forward) & ( !is.na(BEN_RES_COD_backward) ),
+  BEN_RES_COD_backward,
+  fifelse( ( !is.na(BEN_RES_COD_forward) ) & is.na(BEN_RES_COD_backward),
+          BEN_RES_COD_forward,
+          fifelse((!is.na(BEN_RES_COD_forward)) & (!is.na(BEN_RES_COD_backward)),
+                  fifelse(dist_forward <= dist_backward,
+                          BEN_RES_COD_forward,
+                          BEN_RES_COD_backward
+                          ),
+                  fifelse(!is.na(BEN_RES_COD_last_int),
+                          BEN_RES_COD_last_int,
+                          NA_integer_
+                          )
+                )
+          )
+                                            ),
+                                    BEN_RES_COD_int)
+   ]
+```
+
+Reformater le code de commune sur 6 caractères avec zéros à gauche
+
+```{r}
+panel[, BEN_RES_COD_imputed := as.character(BEN_RES_COD_imputed_int)]
+panel[, BEN_RES_COD_imputed := ifelse(
+  is.na(BEN_RES_COD_imputed),
+  NA_character_,
+  sprintf("%06d", BEN_RES_COD_imputed_int)
+)]
+```
+
+Stocker la distance en mois de l'imputation (0 si initialement renseignée, NA si la dernière commune est connue mais pas la date de traitement maximale)
+
+```{r}
+panel[, dist_abs_month := NA_integer_]
+
+panel[, 
+      dist_abs_month := fifelse(is.na(BEN_RES_COD_int),
+                                     fifelse(
+  is.na(BEN_RES_COD_forward) & ( !is.na(BEN_RES_COD_backward) ),
+  dist_backward,
+  fifelse( ( !is.na(BEN_RES_COD_forward) ) & is.na(BEN_RES_COD_backward),
+          dist_forward,
+          fifelse((!is.na(BEN_RES_COD_forward)) & (!is.na(BEN_RES_COD_backward)),
+                  fifelse(dist_forward <= dist_backward,
+                          dist_forward,
+                          dist_backward
+                          ),
+                  fifelse( ( !is.na(BEN_RES_COD_last_int) ) &
+                           ( !(MAX_TRT_AMD == 160001) ),
+                          distance_en_mois(MAX_TRT_AMD, EXE_SOI_AMD),
+                          NA_integer_
+                          )
+                )
+          )
+                                            ),
+                                    0)
+   ]
+```
+
+Nettoyage des colonnes temporaires
+
+```{r}
+
+panel[, c("BEN_RES_COD_int", "BEN_RES_COD_forward", "BEN_RES_COD_backward",
+"EXE_SOI_AMD_forward", "EXE_SOI_AMD_backward", "dist_forward", "dist_backward") := NULL]
+```
+
+```{r}
+nb_ind <- panel[, uniqueN(BEN_IDT_ANO)]
+nb_obs <- nrow(panel)
+
+print(glue("{nb_ind} individuals & {nb_obs} observations"))
+# 1 585 186 individuals & 139 331 986 observations
+```
+
+Suppression des observations associées à des communes manquantes:
+
+```{r}
+panel <- panel[ !( is.na(BEN_RES_COD_imputed) ) ]
+```
+
+```{r}
+nb_ind <- panel[, uniqueN(BEN_IDT_ANO)]
+nb_obs <- nrow(panel)
+
+print(glue("{nb_ind} individuals & {nb_obs} observations"))
+# 1 574 980 individuals & 138 456 370 observations
+```
+
+Suppression des observations associées à des communes hors France hexagonale
+
+```{r}
+dpt_hfrhex <- c('020', '209', # CORSE INDETERMINÉE
+                '02A', '201', # CORSE DU SUD
+                '02B', '202', # HAUTE CORSE
+                '970', # D.O.M. MAYOTTE
+                '971', # D.O.M. GUADELOUPE
+                '972', # D.O.M. MARTINIQUE
+                '973', # D.O.M. GUYANE
+                '974', # D.O.M. REUNION
+                '975', # SAINT PIERRE ET MIQUELON
+                '976', # D.O.M. MAYOTTE
+                '977', # SAINT-BARTHELEM
+                '097', # AUTRES D.O.M
+                '098', # T.O.M.
+                '978', # SAINT-MARTIN
+                '979', # D.O.M. INDETERMINE
+                '991', # PAYS ETRANGERS (EUROPE)
+                '992'  # RESIDENTS HORS EUROPE
+                )
+```
+
+```{r}
+panel_hfrhex <- panel[substr(BEN_RES_COD_imputed, 1, 3) %in% dpt_hfrhex ]
+n_ind_hfrhex <- panel_hfrhex[, uniqueN(BEN_IDT_ANO)]
+print(n_ind_hfrhex) # 55 554
+```
+
+```{r}
+panel <- panel[ !( substr(BEN_RES_COD_imputed, 1, 3) %in% dpt_hfrhex ) ]
+```
+
+```{r}
+nb_ind <- panel[, uniqueN(BEN_IDT_ANO)]
+nb_obs <- nrow(panel)
+
+print(glue("{nb_ind} individuals & {nb_obs} observations"))
+# 1 524 530 individuals & 133 465 745 observations
+```
+
+```{r}
+panel <- read_parquet(paste0(panel_dir, 'panel_sante_v2.parquet'))
+```
+
+```{r}
+setDT(panel)
+```
+
+Remplacer les arrondissement par les villes (Paris, Lyon, Marseille)
+
+```{r}
+panel[, BEN_RES_COD_imputed := fifelse(
+  substr(BEN_RES_COD_imputed, 1, 3) == "075",
+  "075056",
+  fifelse(
+          substr(BEN_RES_COD_imputed, 1, 5) == "06938",
+          "069123",
+          fifelse(
+                  substr(BEN_RES_COD_imputed, 1, 4) == "0132",
+                  "013055",
+                  BEN_RES_COD_imputed
+                 )
+          )
+                              ) ]
+```
+
+```{r}
+passage <- read_csv2_arrow(paste0(autre_dir, 'passage_commune_v2.csv'))
+setDT(passage)
+```
+
+```{r}
+panel[, BEN_RES_COD_imputed_int := as.integer(BEN_RES_COD_imputed)]
+```
+
+```{r}
+passage <- passage %>% select(-LIBGEO, -DEP)
+passage[, names(passage) := lapply(.SD, as.integer)]
+
+geo_cols_str <- names(passage)
+
+# 2) Renommer sans le suffixe "_str"
+passage <- setnames(passage,
+                    old = geo_cols_str,
+                    new = sub("_str$", "", geo_cols_str))
+```
+
+```{r}
+
+# 1) Construire le mapping "code quelconque" -> code 2018
+year_cols <- grep("^CODGEO_", names(passage), value = TRUE)
+
+codes_all   <- as.integer(unlist(passage[, ..year_cols], use.names = FALSE))
+target2018 <- rep.int(passage$CODGEO_2018, times = length(year_cols))
+
+length(codes_all) == length(target2018)
+
+map <- data.table(
+  code_any_int  = codes_all,
+  code_2018_int = target2018
+)[!is.na(code_any_int) & !is.na(code_2018_int)]
+
+# Dédupliquer
+setkey(map, code_any_int)
+map <- unique(map, by = "code_any_int")
+
+# Identifier les codes pointant vers >1 CODGEO_2018
+ambig_counts <- unique(map)[ , .N, by = code_any_int][N > 1]
+nrow(ambig_counts)
+
+# 2) Indexer panel (évite un tri complet)
+setindex(panel, BEN_RES_COD_imputed_int)
+
+# 3) Assignment join en place
+panel[map, BEN_RES_COD_18_imputed_int := i.code_2018_int, 
+      on = .(BEN_RES_COD_imputed_int = code_any_int)]
+
+# 4 taux de couverture
+cat("Couverture: ", 100 * mean(!is.na(panel$BEN_RES_COD_18_imputed_int)) , "%\n", sep = "") # Couverture: 99.42%
+```
+
+```{r}
+panel_na <- panel[is.na(BEN_RES_COD_18_imputed_int)]
+
+panel_na[, uniqueN(BEN_IDT_ANO)] # 30 756
+```
+
+```{r}
+panel <- panel[! is.na(BEN_RES_COD_18_imputed_int)]
+```
+
+```{r}
+nb_ind <- panel[, uniqueN(BEN_IDT_ANO)]
+nb_obs <- nrow(panel)
+
+print(glue("{nb_ind} individuals & {nb_obs} observations"))
+# 1 522 815 individuals & 132 692 115 observations
+```
+
+```{r}
+panel[, BEN_RES_COD_18_imputed := sprintf("%06d", BEN_RES_COD_18_imputed_int)]
+```
+
+```{r}
+print(panel[BEN_RES_COD_18_imputed %in% c('029155', # Ouessant (île)
+                                          '029084'  # Ile-Molène (île)
+                                              ),
+            uniqueN(BEN_IDT_ANO)]) #21
+```
+
+```{r}
+panel <- panel[!( BEN_RES_COD_18_imputed %in% c('029155', # Ouessant (île)
+                                                '029084'  # Ile-Molène (île)
+                                              )
+                )]
+```
+
+```{r}
+nb_ind <- panel[, uniqueN(BEN_IDT_ANO)]
+nb_obs <- nrow(panel)
+
+print(glue("{nb_ind} individuals & {nb_obs} observations"))
+#1 522 799 individuals & 132 690 655 observations
+```
+
+### Connexion to Oracle
+
+```{r}
+conn <- tryCatch({
+  dbConnect(ROracle::Oracle(), dbname = "IPIAMPR2")
+}, error = function(e) {
+  stop("Database connection error: ", e$message)
+})
+```
+
+```{r}
+ir_esm_r <- dbGetQuery(conn,
+                       "SELECT BEN_NIR_PSA, BEN_RNG_GEM,
+                               PEC_DEB_AME, PEC_FIN_AME
+                        FROM \"MEPSGP_165\".\"ESND_IR_ESM_R\"")
+setDT(ir_esm_r)
+```
+
+```{r}
+ir_esm_r[, PEC_DEB_AME := as.integer(PEC_DEB_AME)]
+ir_esm_r[, PEC_FIN_AME := as.integer(PEC_DEB_AME)]
+```
+
+```{r}
+ir_esm_r_rng_gem <- ir_esm_r[!(is.na(BEN_RNG_GEM))]
+ir_esm_r_na_rng_gem <- ir_esm_r[(is.na(BEN_RNG_GEM))]
+```
+
+```{r}
+panel[, TOP_ESM := 0]
+```
+
+```{r}
+panel[
+  ir_esm_r_rng_gem,
+  on = .(BEN_NIR_PSA, BEN_RNG_GEM,
+         EXE_SOI_AMD >= PEC_DEB_AME,
+         EXE_SOI_AMD <= PEC_FIN_AME),
+  TOP_ESM := 1
+]
+
+panel[
+  ir_esm_r_na_rng_gem,
+  on = .(BEN_NIR_PSA,
+         EXE_SOI_AMD >= PEC_DEB_AME,
+         EXE_SOI_AMD <= PEC_FIN_AME),
+  TOP_ESM := 1
+]
+```
+
+```{r}
+dernier_sej_ESM <- panel[TOP_ESM == 1, .(dernier_sejESM = max(EXE_SOI_AMD)), by =         BEN_IDT_ANO]
+```
+
+```{r}
+
+# Extraire l'âge en 2014 pour chaque individu (dernier âge observé en 2014)
+age_2014 <- panel[EXE_SOI_AMD %/% 100 == 2014, 
+                  .(age_en_2014 = max(BEN_AGE_ANN, na.rm = TRUE), BEN_DCD_AME = max(BEN_DCD_AME)),
+                  by = BEN_IDT_ANO]
+
+# Garder ceux âgés de 75 ans ou plus en 2014 et "actuellement" non décédés
+plus75_2014_nondcd <- age_2014[age_en_2014 >= 75 &
+                      BEN_DCD_AME == 160001]
+
+# Filtrer le panel pour garder les individus de plus de 75 ans en 2014 et "actuellement" non décédés
+panel_plus75_nondcd <- panel[BEN_IDT_ANO %in% plus75_2014_nondcd$BEN_IDT_ANO]
+
+# Identifier les colonnes de type PRT_LGL_MNT_*
+cols_mnt <- grep("^PRT_LGL_MNT_", names(panel_plus75_nondcd), value = TRUE)
+
+# Calculer le total remboursé par ligne
+panel_plus75_nondcd[, mnt_total := rowSums(.SD, na.rm = TRUE), .SDcols = cols_mnt]
+
+# Garder les lignes où remboursement > 0
+panel_pos <- panel_plus75_nondcd[mnt_total > 0]
+
+# Extraire la dernière date EXE_SOI_DTD par individu
+dernieres_dates_plus75 <- panel_pos[,
+  .(dernier_recours_soin = max(EXE_SOI_AMD, na.rm = TRUE)), 
+  by = BEN_IDT_ANO
+]
+
+# Fusion avec tous les + 75 ans en 2014 "actuellement" non décédés pour afficher les NA si pas de date
+dernieres_dates_plus75 <- merge(
+  plus75_2014_nondcd,
+  dernieres_dates_plus75,
+  by = "BEN_IDT_ANO",
+  all.x = TRUE
+)
+```
+
+```{r}
+res <- merge(x = dernieres_dates_plus75,
+             y = dernier_sej_ESM,
+             by = 'BEN_IDT_ANO',
+             all.x = T)
+```
+
+```{r}
+res[, BEN_DCD_AME_imputed :=
+      fifelse(
+        is.na(dernier_recours_soin) & is.na(dernier_sejESM),
+        160001,                                     # si les deux sont NA
+        pmax(dernier_recours_soin, dernier_sejESM, na.rm = TRUE)
+      )
+]
+```
+
+```{r}
+res <- res %>% select(BEN_IDT_ANO, BEN_DCD_AME_imputed)
+```
+
+```{r}
+panel <- merge(x = panel,
+               y = res,
+               by = 'BEN_IDT_ANO',
+               all.x = T)
+```
+
+```{r}
+panel <- panel[is.na(BEN_DCD_AME_imputed) |
+               BEN_DCD_AME_imputed >= 202101 |
+               EXE_SOI_AMD <= BEN_DCD_AME_imputed]
+```
+
+```{r}
+nb_ind <- panel[, uniqueN(BEN_IDT_ANO)]
+nb_obs <- nrow(panel)
+
+print(glue("{nb_ind} individuals & {nb_obs} observations"))
+# 1 519 230 individuals & 131 932 478 observations
+```
+
+```{r}
+cols <- grep("^PRT_LGL_MNT", names(panel), value = TRUE)
+panel[, (cols) := lapply(.SD, function(x) fifelse(x < 0.01,
+                                                  0,
+                                                  round(x, 2))), .SDcols = cols]
+```
+
+```{r}
+panel[EXE_SOI_AMD >= 202101, PRT_LGL_MNT_HpubHAD := NA_real_]
+```
+
+```{r}
+panel[, PRT_LGL_MNT_SDV := PRT_LGL_MNT_MedicamentV +
+                           PRT_LGL_MNT_LPP +
+        
+                           PRT_LGL_MNT_MedGenLibV +
+                           PRT_LGL_MNT_MedSpeLibV +
+                           PRT_LGL_MNT_DentisteLibV +
+                           PRT_LGL_MNT_InfLibV +
+                           PRT_LGL_MNT_SageFemmeLibV +
+                           PRT_LGL_MNT_OrthophonisteLibV +
+                           PRT_LGL_MNT_OrthoptisteLibV +
+                           PRT_LGL_MNT_PodologueLibV +
+                           PRT_LGL_MNT_MKLibV +
+                           
+                           PRT_LGL_MNT_CentreDeSanté +
+                           PRT_LGL_MNT_Labo +
+        
+                           PRT_LGL_MNT_TransportV +
+                           
+                           PRT_LGL_MNT_IJMaladie +
+                           PRT_LGL_MNT_IJATMP +
+                           PRT_LGL_MNT_IJMat +
+                          
+                           PRT_LGL_MNT_AutreSDV 
+     ]
+```
+
+```{r}
+panel[, PRT_LGL_MNT_MCOetHAD:= PRT_LGL_MNT_CpMCOHospit +
+                               PRT_LGL_MNT_CpMCOAmb +
+                               PRT_LGL_MNT_CpHAD +
+        
+                               PRT_LGL_MNT_HpubMCOHospit +
+                               PRT_LGL_MNT_HpubMCOACE +
+                               PRT_LGL_MNT_HpubHAD]
+```
+
+```{r}
+panel[,PRT_LGL_MNT_Total := PRT_LGL_MNT_SDV + PRT_LGL_MNT_MCOetHAD]
+```
+
+```{r}
+panel <- panel %>% select(# Identifiants des observations
+  
+                          BEN_IDT_ANO, EXE_SOI_AMD,
+                          
+                          # Infos benéficiaires
+                          
+                          BEN_NIR_PSA, BEN_RNG_GEM,
+                          
+                          BEN_SEX_COD,
+                          
+                          BEN_NAI_AME, BEN_NAI_AME_0_2ans,
+                          BEN_AGE_ANN,
+                          
+                          BEN_DCD_AME, BEN_DCD_AME_imputed,
+                          
+                          TOP_ESM,
+                          
+                          BEN_ECH_AME,
+                          
+                          # Dépenses de santé
+                          
+                          # SDV
+                          
+                          PRT_LGL_MNT_MedicamentV,
+                          PRT_LGL_MNT_LPP,
+      
+                          PRT_LGL_MNT_MedGenLibV,
+                          PRT_LGL_MNT_MedSpeLibV,
+                          PRT_LGL_MNT_DentisteLibV,
+                          PRT_LGL_MNT_InfLibV,
+                          PRT_LGL_MNT_SageFemmeLibV,
+                          PRT_LGL_MNT_OrthophonisteLibV,
+                          PRT_LGL_MNT_OrthoptisteLibV, 
+                          PRT_LGL_MNT_PodologueLibV,
+                          PRT_LGL_MNT_MKLibV,
+                         
+                          PRT_LGL_MNT_CentreDeSanté,
+                          PRT_LGL_MNT_Labo,
+      
+                          PRT_LGL_MNT_TransportV,
+                         
+                          PRT_LGL_MNT_IJMaladie,
+                          PRT_LGL_MNT_IJATMP,
+                          PRT_LGL_MNT_IJMat,
+                        
+                          PRT_LGL_MNT_AutreSDV,
+                          
+                          PRT_LGL_MNT_SDV,
+                          
+                          # MCO & HAD
+                          
+                          PRT_LGL_MNT_CpMCOHospit,
+                          PRT_LGL_MNT_CpMCOAmb,
+                          PRT_LGL_MNT_CpHAD,
+  
+                          PRT_LGL_MNT_HpubMCOHospit,
+                          PRT_LGL_MNT_HpubMCOACE,
+                          PRT_LGL_MNT_HpubHAD,
+                          
+                          PRT_LGL_MNT_MCOetHAD,
+                          
+                          PRT_LGL_MNT_Total,
+                          
+                          # Infos commune de résidence
+                          
+                          BEN_RES_COD,
+                          BEN_RES_COD_last, MAX_TRT_AMD,
+                          BEN_RES_COD_imputed, dist_abs_month,
+                          BEN_RES_COD_18_imputed
+)
+```
+
+```{r}
+arrow::write_parquet(x = panel,
+                     sink = paste0(panel_dir, 'panel_sante_v2b.parquet'),
+                     compression = 'gzip')
+```
